@@ -77,10 +77,15 @@ def add_chunks_to_chroma(org_id: str, chunks_data: list[dict]):
 def query_chunks_from_chroma(org_id: str, query_embedding: list[float], top_k: int = 8):
     """Query similar chunks from ChromaDB."""
     collection = get_or_create_collection(org_id)
-    
+
+    count = collection.count()
+    if count == 0:
+        return []
+    n_results = min(top_k, count)
+
     results = collection.query(
         query_embeddings=[query_embedding],
-        n_results=top_k,
+        n_results=n_results,
         include=["documents", "metadatas", "distances"]
     )
     

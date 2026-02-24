@@ -5,9 +5,10 @@ from app.models import Chunk, Document
 from app.embeddings import get_embedding
 from app.chromadb_client import query_chunks_from_chroma
 
-# Distance threshold: ChromaDB returns L2 distances for cosine space.
-# Distances above this mean the chunk is likely irrelevant to the query.
-DISTANCE_THRESHOLD = 1.2
+# Distance threshold: ChromaDB L2 distances for normalized embeddings range 0–2.
+# 1.5 keeps chunks with cosine similarity > ~0.125, which is broad enough to
+# capture semantically related content without pulling in entirely unrelated noise.
+DISTANCE_THRESHOLD = 1.5
 
 
 def retrieve_chunks(
