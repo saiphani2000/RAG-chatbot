@@ -16,6 +16,15 @@ export async function api<T>(
   });
   if (!res.ok) {
     const err = await res.text();
+    const isHtml = typeof err === "string" && (err.trimStart().startsWith("<!") || err.includes("</html>"));
+    if (isHtml && res.status === 404) {
+      throw new Error(
+        "Got 404 from the request URL. Set NEXT_PUBLIC_API_URL to your **API** backend URL (e.g. https://your-api.up.railway.app), not the web app URL."
+      );
+    }
+    if (isHtml) {
+      throw new Error(`API returned a page (HTTP ${res.status}). Is NEXT_PUBLIC_API_URL set to your API backend URL?`);
+    }
     throw new Error(err || `HTTP ${res.status}`);
   }
   return res.json();

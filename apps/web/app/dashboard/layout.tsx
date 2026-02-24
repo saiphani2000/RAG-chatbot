@@ -54,8 +54,8 @@ export default function DashboardLayout({
             <p className="font-medium">Could not connect to the API</p>
             <p className="text-sm mt-1 text-amber-200/90">{orgError}</p>
             <p className="text-sm mt-2">
-              Set <code className="bg-zinc-800 px-1 rounded">NEXT_PUBLIC_API_URL</code> to your deployed API URL (e.g.{" "}
-              <code className="bg-zinc-800 px-1 rounded">https://your-api.up.railway.app</code>). Current value:{" "}
+              Set <code className="bg-zinc-800 px-1 rounded">NEXT_PUBLIC_API_URL</code> to your <strong>API</strong> service URL (not the Web app URL), e.g.{" "}
+              <code className="bg-zinc-800 px-1 rounded">https://your-api.up.railway.app</code>. Current value:{" "}
               <code className="bg-zinc-800 px-1 rounded break-all">{apiUrl}</code>
             </p>
           </div>
