@@ -2,6 +2,7 @@
 
 import os
 import shutil
+import threading
 import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Form
@@ -12,7 +13,7 @@ from typing import Optional
 from app.database import get_session
 from app.models import Source, Document, Chunk
 from app.tasks import ingest_website_source, ingest_faq_source
-from app.file_ingestion import ingest_file_source, SUPPORTED_EXTENSIONS
+from app.file_ingestion import run_file_ingestion, SUPPORTED_EXTENSIONS
 from app.chromadb_client import delete_chunks_from_chroma
 
 UPLOAD_DIR = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "uploads")
@@ -142,7 +143,8 @@ def upload_file(
     session.add(source)
     session.commit()
     session.refresh(source)
-    ingest_file_source.delay(source.id)
+    # Run ingestion in background thread so status updates without a Celery worker
+    threading.Thread(target=run_file_ingestion, args=(source.id,), daemon=True).start()
     return {"id": source.id, "status": source.status, "filename": filename}
 
 

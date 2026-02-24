@@ -164,9 +164,8 @@ def index_text(source_id: str, org_id: str, title: str, text: str, filename: str
     return len(chroma_batch)
 
 
-@celery_app.task(bind=True, max_retries=3)
-def ingest_file_source(self, source_id: str):
-    """Extract text from an uploaded document file and index into ChromaDB."""
+def run_file_ingestion(source_id: str) -> None:
+    """Run file ingestion in-process. Used by API (background thread) and Celery task."""
     with Session(engine) as session:
         source = session.get(Source, source_id)
         if not source or source.type != "file":
@@ -202,4 +201,13 @@ def ingest_file_source(self, source_id: str):
                 src.status = "failed"
                 src.status_message = str(exc)[:500]
                 session.commit()
+        raise
+
+
+@celery_app.task(bind=True, max_retries=3)
+def ingest_file_source(self, source_id: str):
+    """Celery task: run file ingestion (for when a worker is deployed)."""
+    try:
+        run_file_ingestion(source_id)
+    except Exception as exc:
         raise self.retry(exc=exc, countdown=5)
