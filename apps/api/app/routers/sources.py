@@ -12,7 +12,7 @@ from typing import Optional
 
 from app.database import get_session
 from app.models import Source, Document, Chunk
-from app.tasks import ingest_website_source, ingest_faq_source
+from app.tasks import run_website_ingestion, run_faq_ingestion
 from app.file_ingestion import run_file_ingestion, SUPPORTED_EXTENSIONS
 from app.chromadb_client import delete_chunks_from_chroma
 
@@ -85,7 +85,8 @@ def add_website(req: AddWebsiteRequest, session: Session = Depends(get_session_d
     session.add(source)
     session.commit()
     session.refresh(source)
-    ingest_website_source.delay(source.id)
+    # Run ingestion in background thread so it works without a Celery worker
+    threading.Thread(target=run_website_ingestion, args=(source.id,), daemon=True).start()
     return {"id": source.id, "status": source.status}
 
 
@@ -101,7 +102,8 @@ def add_faq(req: AddFAQRequest, session: Session = Depends(get_session_dep)):
     session.add(source)
     session.commit()
     session.refresh(source)
-    ingest_faq_source.delay(source.id)
+    # Run ingestion in background thread so it works without a Celery worker
+    threading.Thread(target=run_faq_ingestion, args=(source.id,), daemon=True).start()
     return {"id": source.id, "status": source.status}
 
 

@@ -69,9 +69,8 @@ def _get_same_domain_links(html: str, base_url: str) -> list[str]:
     return list(links)
 
 
-@celery_app.task(bind=True, max_retries=3)
-def ingest_website_source(self, source_id: str):
-    """Crawl website and ingest into vector store."""
+def run_website_ingestion(source_id: str) -> None:
+    """Crawl website and ingest into vector store. Used by API (thread) and Celery task."""
     with Session(engine) as session:
         source = session.get(Source, source_id)
         if not source or source.type != "website":
@@ -192,9 +191,17 @@ def ingest_website_source(self, source_id: str):
             session.commit()
 
 
-@celery_app.task
-def ingest_faq_source(source_id: str):
-    """Ingest FAQ source (Q/A items) into vector store."""
+@celery_app.task(bind=True, max_retries=3)
+def ingest_website_source(self, source_id: str):
+    """Celery task: run website ingestion (for when a worker is deployed)."""
+    try:
+        run_website_ingestion(source_id)
+    except Exception as exc:
+        raise self.retry(exc=exc, countdown=5)
+
+
+def run_faq_ingestion(source_id: str) -> None:
+    """Ingest FAQ source (Q/A items) into vector store. Used by API (thread) and Celery task."""
     with Session(engine) as session:
         source = session.get(Source, source_id)
         if not source or source.type != "faq":
@@ -287,3 +294,9 @@ def ingest_faq_source(source_id: str):
             source.status = "ready"
             source.status_message = None
             session.commit()
+
+
+@celery_app.task
+def ingest_faq_source(source_id: str):
+    """Celery task: run FAQ ingestion (for when a worker is deployed)."""
+    run_faq_ingestion(source_id)
