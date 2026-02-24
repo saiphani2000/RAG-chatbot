@@ -71,6 +71,44 @@ To show the widget inside a specific area (e.g. a “Support” column):
 </div>
 ```
 
+### Option C: Chat only (no built-in button) — use your own button
+
+If you want **only the chat panel** (no SupportCopilot launcher button) so you can open it with **your own** button or link:
+
+1. Use the **embed URL**: add `?embed=1` (or `?panelOnly=1`) to the widget URL.  
+   Example: `https://YOUR-APP-DOMAIN.com/widget/YOUR_ORG_ID?embed=1`
+
+2. Put that URL in an iframe and **show/hide the iframe** when the user clicks your button.
+
+**Example: your button toggles the chat iframe**
+
+```html
+<button type="button" id="my-chat-btn" aria-label="Open chat">Chat with us</button>
+<div id="chat-container" style="display: none; position: fixed; bottom: 24px; right: 24px; width: 420px; height: 600px; box-shadow: 0 4px 24px rgba(0,0,0,0.15); border-radius: 12px; overflow: hidden; z-index: 999999;">
+  <iframe
+    id="supportcopilot-embed"
+    src="https://YOUR-APP-DOMAIN.com/widget/YOUR_ORG_ID?embed=1"
+    title="Virtual Assistant"
+    style="width: 100%; height: 100%; border: none;"
+  ></iframe>
+</div>
+<script>
+  (function () {
+    var btn = document.getElementById('my-chat-btn');
+    var container = document.getElementById('chat-container');
+    if (!btn || !container) return;
+    btn.addEventListener('click', function () {
+      container.style.display = container.style.display === 'none' ? 'block' : 'none';
+    });
+    window.addEventListener('message', function (e) {
+      if (e.data && e.data.type === 'supportcopilot-close') container.style.display = 'none';
+    });
+  })();
+</script>
+```
+
+Replace `YOUR-APP-DOMAIN.com` and `YOUR_ORG_ID` with your values. When the user clicks the close (X) inside the chat, the widget sends `supportcopilot-close` so the container can hide.
+
 ---
 
 ## Step 3: Using a Custom Domain (production)

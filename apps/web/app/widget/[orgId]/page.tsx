@@ -1,6 +1,6 @@
 "use client";
 
-import { useParams } from "next/navigation";
+import { useParams, useSearchParams } from "next/navigation";
 import { useState, useRef, useEffect } from "react";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -21,10 +21,12 @@ function ChatPanel({
   orgId,
   onClose,
   isOpen,
+  embedMode,
 }: {
   orgId: string;
   onClose: () => void;
   isOpen: boolean;
+  embedMode?: boolean;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -98,24 +100,39 @@ function ChatPanel({
             </div>
           </div>
           <div className="flex items-center gap-1">
-            <button
-              onClick={onClose}
-              className="p-2 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition"
-              aria-label="Minimize"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            <button
-              onClick={onClose}
-              className="p-2 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition"
-              aria-label="Close"
-            >
-              <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-              </svg>
-            </button>
+            {!embedMode && (
+              <>
+                <button
+                  onClick={onClose}
+                  className="p-2 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition"
+                  aria-label="Minimize"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                  </svg>
+                </button>
+                <button
+                  onClick={onClose}
+                  className="p-2 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition"
+                  aria-label="Close"
+                >
+                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </>
+            )}
+            {embedMode && (
+              <button
+                onClick={onClose}
+                className="p-2 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition"
+                aria-label="Close"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                </svg>
+              </button>
+            )}
           </div>
         </div>
 
@@ -278,12 +295,35 @@ function ChatPanel({
 
 export default function WidgetPage() {
   const { orgId } = useParams();
-  const [panelOpen, setPanelOpen] = useState(false);
+  const searchParams = useSearchParams();
+  const embedMode = searchParams.get("embed") === "1" || searchParams.get("panelOnly") === "1";
+  const [panelOpen, setPanelOpen] = useState(embedMode);
+
+  const handleClose = () => {
+    if (embedMode && typeof window !== "undefined" && window.parent !== window) {
+      window.parent.postMessage({ type: "supportcopilot-close" }, "*");
+    }
+    setPanelOpen(false);
+  };
 
   if (!orgId) {
     return (
       <div className="min-h-[200px] flex items-center justify-center p-4 text-zinc-500 text-sm">
         Invalid widget
+      </div>
+    );
+  }
+
+  // Embed mode: only the chat panel, no launcher button — for embedding in your own button/container
+  if (embedMode) {
+    return (
+      <div className="w-full h-full min-h-[400px] flex flex-col bg-white">
+        <ChatPanel
+          orgId={orgId as string}
+          onClose={handleClose}
+          isOpen={true}
+          embedMode={true}
+        />
       </div>
     );
   }
@@ -318,6 +358,7 @@ export default function WidgetPage() {
             orgId={orgId as string}
             onClose={() => setPanelOpen(false)}
             isOpen={panelOpen}
+            embedMode={false}
           />
         </div>
       </div>
