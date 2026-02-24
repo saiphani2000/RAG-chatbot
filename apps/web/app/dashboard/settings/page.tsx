@@ -1,0 +1,77 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useOrg } from "../hooks/useOrg";
+import { api } from "@/lib/api";
+
+export default function SettingsPage() {
+  const { orgId } = useOrg();
+  const [orgName, setOrgName] = useState("");
+  const [slackWebhook, setSlackWebhook] = useState("");
+
+  useEffect(() => {
+    if (!orgId) return;
+    api<{ name: string }>(`/organizations/${orgId}`).then((r) => setOrgName(r.name)).catch(console.error);
+  }, [orgId]);
+
+  const saveOrg = () => {
+    if (!orgId) return;
+    api(`/organizations/${orgId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ name: orgName }),
+    }).then(() => {}).catch(console.error);
+  };
+
+  const saveSlack = () => {
+    if (!orgId || !slackWebhook.trim()) return;
+    api("/organizations/integrations", {
+      method: "POST",
+      body: JSON.stringify({ org_id: orgId, type: "slack", config: { webhook_url: slackWebhook } }),
+    }).then(() => {}).catch(console.error);
+  };
+
+  if (!orgId) return <div>Loading...</div>;
+
+  return (
+    <div>
+      <h1 className="text-2xl font-bold mb-6">Settings</h1>
+      <div className="space-y-6 max-w-xl">
+        <div>
+          <label className="block text-sm text-zinc-400 mb-2">Organization name</label>
+          <div className="flex gap-2">
+            <input
+              value={orgName}
+              onChange={(e) => setOrgName(e.target.value)}
+              className="flex-1 px-4 py-2 rounded bg-zinc-800 border border-zinc-700"
+            />
+            <button onClick={saveOrg} className="px-4 py-2 rounded bg-violet-600">Save</button>
+          </div>
+        </div>
+        <div>
+          <label className="block text-sm text-zinc-400 mb-2">Slack webhook URL (for escalation notifications)</label>
+          <div className="flex gap-2">
+            <input
+              value={slackWebhook}
+              onChange={(e) => setSlackWebhook(e.target.value)}
+              placeholder="https://hooks.slack.com/..."
+              className="flex-1 px-4 py-2 rounded bg-zinc-800 border border-zinc-700"
+            />
+            <button onClick={saveSlack} className="px-4 py-2 rounded bg-violet-600">Save</button>
+          </div>
+        </div>
+        <div>
+          <label className="block text-sm text-zinc-400 mb-2">Embed on your website</label>
+          <p className="text-zinc-500 text-sm mb-2">Paste this before <code className="text-zinc-400">&lt;/body&gt;</code> on any page. The widget appears as a button in the bottom-right; clicking it opens the chat panel.</p>
+          <pre className="p-4 rounded bg-zinc-900 border border-zinc-800 text-sm overflow-x-auto whitespace-pre-wrap break-all">
+{`<iframe
+  src="${typeof window !== "undefined" ? window.location.origin : ""}/widget/${orgId}"
+  title="Virtual Assistant"
+  style="position:fixed;bottom:24px;right:24px;width:420px;height:700px;border:none;border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,0.15);z-index:999999;"
+></iframe>`}
+          </pre>
+          <p className="text-zinc-500 text-xs mt-2">See <strong>IMPLEMENT_WIDGET_ON_WEBSITE.md</strong> in the project root for full instructions.</p>
+        </div>
+      </div>
+    </div>
+  );
+}

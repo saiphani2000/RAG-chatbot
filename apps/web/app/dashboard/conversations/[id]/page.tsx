@@ -1,0 +1,55 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { useParams, useRouter } from "next/navigation";
+import { useOrg } from "../../hooks/useOrg";
+import { api } from "@/lib/api";
+
+type Message = { id: string; role: string; content: string; citations?: { chunk_id: string; source_title: string; url?: string; quote: string }[]; created_at: string };
+
+export default function ConversationPage() {
+  const { id } = useParams();
+  const router = useRouter();
+  const { orgId } = useOrg();
+  const [conv, setConv] = useState<{ id: string; messages: Message[] } | null>(null);
+
+  useEffect(() => {
+    if (!orgId || !id) return;
+    api<{ id: string; messages: Message[] }>(`/conversations/${id}?org_id=${orgId}`)
+      .then(setConv)
+      .catch(() => router.push("/dashboard/conversations"));
+  }, [orgId, id, router]);
+
+  if (!orgId || !conv) return <div>Loading...</div>;
+
+  return (
+    <div>
+      <button onClick={() => router.back()} className="mb-4 text-zinc-400 hover:text-white">
+        ← Back
+      </button>
+      <h1 className="text-2xl font-bold mb-6">Conversation</h1>
+      <div className="space-y-4">
+        {conv.messages.map((m) => (
+          <div key={m.id} className={`p-4 rounded-lg ${m.role === "user" ? "bg-zinc-800 ml-8" : "bg-zinc-900 border border-zinc-800 mr-8"}`}>
+            <p className="text-sm text-zinc-400 mb-2">{m.role}</p>
+            <p className="whitespace-pre-wrap">{m.content}</p>
+            {m.citations && m.citations.length > 0 && (
+              <div className="mt-4 pt-4 border-t border-zinc-700">
+                <p className="text-sm text-zinc-400 mb-2">Citations:</p>
+                {m.citations.map((c, i) => (
+                  <div key={i} className="text-sm text-zinc-300">
+                    <a href={c.url} target="_blank" rel="noreferrer" className="text-violet-400 hover:underline">
+                      {c.source_title}
+                    </a>
+                    {c.url && <span className="text-zinc-500 ml-2">({c.url})</span>}
+                    <p className="text-zinc-500 mt-1 italic">&quot;{c.quote}&quot;</p>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}

@@ -1,0 +1,34 @@
+"""Conversations API."""
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlmodel import Session, select
+
+from app.database import get_session
+from app.models import Conversation, Message
+
+router = APIRouter(prefix="/conversations", tags=["conversations"])
+
+
+get_session_dep = get_session
+
+
+@router.get("")
+def list_conversations(org_id: str, session: Session = Depends(get_session_dep)):
+    convs = list(session.exec(select(Conversation).where(Conversation.org_id == org_id).order_by(Conversation.updated_at.desc())))
+    return [{"id": c.id, "visitor_id": c.visitor_id, "created_at": c.created_at.isoformat(), "updated_at": c.updated_at.isoformat()} for c in convs]
+
+
+@router.get("/{conversation_id}")
+def get_conversation(conversation_id: str, org_id: str, session: Session = Depends(get_session_dep)):
+    conv = session.get(Conversation, conversation_id)
+    if not conv or conv.org_id != org_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    msgs = list(session.exec(select(Message).where(Message.conversation_id == conversation_id).order_by(Message.created_at)))
+    return {
+        "id": conv.id,
+        "visitor_id": conv.visitor_id,
+        "messages": [
+            {"id": m.id, "role": m.role, "content": m.content, "citations": m.citations, "created_at": m.created_at.isoformat()}
+            for m in msgs
+        ],
+    }

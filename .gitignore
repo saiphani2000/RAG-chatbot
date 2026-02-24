@@ -1,0 +1,50 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build / cache
+.next/
+out/
+build/
+dist/
+*.egg-info/
+.eggs/
+
+# Environment and secrets (keep .example files)
+.env
+.env.local
+.env.*.local
+!.env.example
+!.env.local.example
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+.venv/
+env/
+
+# IDE / OS
+.idea/
+.vscode/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Project-specific
+apps/api/chroma_data/
+apps/api/uploads/
+apps/api/*.db
+*.sqlite
+*.sqlite3
+
+# Logs and temp
+*.log
+.cache/
+tmp/
+temp/

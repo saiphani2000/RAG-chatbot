@@ -1,0 +1,10 @@
+{
+  "name": "supportcopilot",
+  "private": true,
+  "workspaces": ["apps/web"],
+  "scripts": {
+    "dev:web": "cd apps/web && npm run dev",
+    "build:web": "cd apps/web && npm run build",
+    "install:all": "npm install && cd apps/web && npm install"
+  }
+}

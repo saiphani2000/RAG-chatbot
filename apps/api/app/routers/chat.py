@@ -1,0 +1,132 @@
+"""Chat API with RAG and citations."""
+
+from fastapi import APIRouter, Depends, HTTPException
+from sqlmodel import Session, select
+from pydantic import BaseModel
+from typing import Optional
+
+from app.database import get_session
+from app.models import Conversation, Message, Escalation
+from app.retrieval import retrieve_chunks
+from app.chat import chat as chat_logic
+from app.rate_limit import check_rate_limit
+from app.notifications import send_escalation_notification
+from config import get_settings
+
+router = APIRouter(prefix="/chat", tags=["chat"])
+settings = get_settings()
+
+
+class ChatRequest(BaseModel):
+    org_id: str
+    conversation_id: Optional[str] = None
+    user_message: str
+    visitor_id: Optional[str] = None
+    escalate: Optional[bool] = None  # User clicked "Talk to human"
+
+
+class ChatResponse(BaseModel):
+    answer: str
+    citations: list[dict]
+    should_escalate: bool
+    escalation_reason: Optional[str]
+    conversation_id: str
+    message_id: str
+
+
+get_session_dep = get_session
+
+
+@router.post("", response_model=ChatResponse)
+def post_chat(req: ChatRequest, session: Session = Depends(get_session_dep)):
+    if not check_rate_limit(req.org_id, settings.rate_limit_per_minute):
+        raise HTTPException(status_code=429, detail="Rate limit exceeded")
+
+    if not req.user_message.strip():
+        raise HTTPException(status_code=400, detail="user_message is required")
+
+    conv_id = req.conversation_id
+    if not conv_id:
+        conv = Conversation(org_id=req.org_id, visitor_id=req.visitor_id)
+        session.add(conv)
+        session.commit()
+        session.refresh(conv)
+        conv_id = conv.id
+    else:
+        conv = session.get(Conversation, conv_id)
+        if not conv or conv.org_id != req.org_id:
+            raise HTTPException(status_code=404, detail="Conversation not found")
+
+    # Save user message
+    user_msg = Message(
+        conversation_id=conv_id,
+        role="user",
+        content=req.user_message,
+    )
+    session.add(user_msg)
+    session.commit()
+    session.refresh(user_msg)
+
+    # Manual escalate
+    if req.escalate:
+        esc = Escalation(
+            org_id=req.org_id,
+            conversation_id=conv_id,
+            reason="User requested human support",
+            status="open",
+            user_contact={"visitor_id": req.visitor_id},
+        )
+        session.add(esc)
+        session.commit()
+        # Build summary from messages
+        msgs = list(session.exec(select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at)))
+        summary = "\n".join(f"{m.role}: {m.content[:200]}" for m in msgs[-10:])
+        send_escalation_notification(req.org_id, summary, esc.reason, esc.user_contact, session)
+        return ChatResponse(
+            answer="Your request has been escalated. Our team will reach out shortly.",
+            citations=[],
+            should_escalate=True,
+            escalation_reason="User requested human support",
+            conversation_id=conv_id,
+            message_id=user_msg.id,
+        )
+
+    # Retrieve and generate
+    chunks = retrieve_chunks(session, req.org_id, req.user_message, top_k=8)
+    result = chat_logic(req.org_id, req.user_message, chunks)
+
+    # Save assistant message
+    asst_msg = Message(
+        conversation_id=conv_id,
+        role="assistant",
+        content=result["answer"],
+        citations=result["citations"],
+    )
+    session.add(asst_msg)
+    session.commit()
+    session.refresh(asst_msg)
+
+    if result["should_escalate"] and result["escalation_reason"]:
+        esc = Escalation(
+            org_id=req.org_id,
+            conversation_id=conv_id,
+            reason=result["escalation_reason"],
+            status="open",
+            conversation_summary=result["answer"][:500],
+            user_contact={"visitor_id": req.visitor_id},
+        )
+        session.add(esc)
+        session.commit()
+        session.refresh(esc)
+        msgs = list(session.exec(select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at)))
+        summary = "\n".join(f"{m.role}: {m.content[:200]}" for m in msgs[-10:])
+        send_escalation_notification(req.org_id, summary, esc.reason, esc.user_contact, session)
+
+    return ChatResponse(
+        answer=result["answer"],
+        citations=result["citations"],
+        should_escalate=result["should_escalate"],
+        escalation_reason=result.get("escalation_reason"),
+        conversation_id=conv_id,
+        message_id=asst_msg.id,
+    )
