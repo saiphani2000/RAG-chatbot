@@ -95,6 +95,8 @@ To embed the chat panel inside a specific area (e.g. a "Support" column), use th
 </div>
 ```
 
+**Important:** The iframe (or its wrapper div) must have a **fixed height** (e.g. `600px` or `70vh`). That gives the chat panel a bounded area so the message list scrolls inside the widget. If the iframe has no height or only `min-height`, the chat may not show an internal scrollbar.
+
 ---
 
 ### Option C: Chat only — use your own button

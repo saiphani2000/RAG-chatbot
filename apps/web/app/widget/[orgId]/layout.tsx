@@ -7,11 +7,14 @@ export default function WidgetLayout({ children }: { children: React.ReactNode }
           margin: 0;
           padding: 0;
           overflow: hidden;
-          height: auto;
-          min-height: unset;
+          height: 100%;
+          min-height: 100%;
+          width: 100%;
         }
       `}</style>
-      {children}
+      <div className="h-full min-h-0 flex flex-col w-full">
+        {children}
+      </div>
     </>
   );
 }
