@@ -96,11 +96,11 @@ Your data is stored in:
 ## Production Deployment
 
 For production, you can:
-1. **Keep ChromaDB local** - Deploy chroma_data folder with your app
-2. **Use Chroma Cloud** - Hosted ChromaDB service
-3. **Self-host Chroma Server** - Run ChromaDB as separate service
+1. **Use ChromaDB Cloud (recommended)** — Set `CHROMA_API_KEY` (and optionally `CHROMA_TENANT`, `CHROMA_DATABASE`) on your API service. The app will use Chroma Cloud instead of local `chroma_data/`, so your knowledge base persists across deploys (e.g. on Railway). See [Chroma Cloud](https://www.trychroma.com/) and `RAILWAY_ENV_VARIABLES.md`.
+2. **Keep ChromaDB local** — Deploy the `chroma_data` folder with your app (or use a volume so it persists).
+3. **Self-host Chroma Server** — Run ChromaDB as a separate service.
 
-For MVP, local ChromaDB is perfect!
+For MVP, local ChromaDB is fine; for production on Railway, use ChromaDB Cloud so data isn’t lost on redeploy.
 
 ## Verifying It Works
 

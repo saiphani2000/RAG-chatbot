@@ -33,6 +33,11 @@ class Settings(BaseSettings):
     # Rate limiting
     rate_limit_per_minute: int = 60
 
+    # ChromaDB Cloud (optional). If set, use Chroma Cloud instead of local chroma_data/
+    chroma_api_key: str = ""
+    chroma_tenant: str = ""
+    chroma_database: str = ""
+
     model_config = {"env_file": ".env", "env_file_encoding": "utf-8"}
 
 

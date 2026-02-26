@@ -1,5 +1,6 @@
 """Chat API with RAG and citations."""
 
+import logging
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 from pydantic import BaseModel
@@ -12,6 +13,8 @@ from app.chat import chat as chat_logic
 from app.rate_limit import check_rate_limit
 from app.notifications import send_escalation_notification
 from config import get_settings
+
+logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/chat", tags=["chat"])
 settings = get_settings()
@@ -109,6 +112,8 @@ def post_chat(req: ChatRequest, session: Session = Depends(get_session_dep)):
 
     # Retrieve and generate
     chunks = retrieve_chunks(session, req.org_id, req.user_message, top_k=8)
+    if not chunks:
+        logger.info("Chat: no chunks retrieved for org_id=%s", req.org_id)
     result = chat_logic(req.org_id, req.user_message, chunks, conversation_history)
 
     # Save assistant message

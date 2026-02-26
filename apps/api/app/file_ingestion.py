@@ -1,6 +1,7 @@
 """File ingestion helpers and Celery task for uploaded documents."""
 
 import csv
+import logging
 import os
 
 from sqlmodel import Session
@@ -11,6 +12,8 @@ from app.chunking import chunk_text
 from app.database import engine
 from app.embeddings import get_embedding
 from app.models import Chunk, Document, Source
+
+logger = logging.getLogger(__name__)
 
 # Supported formats
 SUPPORTED_EXTENSIONS = {".pdf", ".docx", ".txt", ".md", ".rst", ".csv", ".html", ".htm"}
@@ -158,8 +161,8 @@ def index_text(source_id: str, org_id: str, title: str, text: str, filename: str
         if chroma_batch:
             try:
                 add_chunks_to_chroma(org_id, chroma_batch)
-            except Exception:
-                pass
+            except Exception as e:
+                logger.exception("Failed to add chunks to ChromaDB for org_id=%s: %s", org_id, e)
 
     return len(chroma_batch)
 

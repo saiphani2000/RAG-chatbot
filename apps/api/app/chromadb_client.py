@@ -1,31 +1,42 @@
-"""ChromaDB client for vector storage."""
+"""ChromaDB client for vector storage. Uses Chroma Cloud when configured, else local persistent storage."""
+
+import os
 
 import chromadb
 from chromadb.config import Settings
+
 from config import get_settings
-import os
 
 settings = get_settings()
 
-# Initialize ChromaDB client with persistent storage
+# Initialize ChromaDB client (Cloud or local)
 _client = None
 
 
 def get_chroma_client():
-    """Get or create ChromaDB client."""
+    """Get or create ChromaDB client. Uses Chroma Cloud if CHROMA_API_KEY is set."""
     global _client
     if _client is None:
-        # Use persistent storage in a local directory
-        persist_directory = os.path.join(os.path.dirname(os.path.dirname(__file__)), "chroma_data")
-        os.makedirs(persist_directory, exist_ok=True)
-        
-        _client = chromadb.PersistentClient(
-            path=persist_directory,
-            settings=Settings(
-                anonymized_telemetry=False,
-                allow_reset=True
+        if settings.chroma_api_key:
+            # ChromaDB Cloud — persists across deployments
+            _client = chromadb.CloudClient(
+                tenant=settings.chroma_tenant or None,
+                database=settings.chroma_database or None,
+                api_key=settings.chroma_api_key,
             )
-        )
+        else:
+            # Local persistent storage (ephemeral on Railway unless a volume is used)
+            persist_directory = os.path.join(
+                os.path.dirname(os.path.dirname(__file__)), "chroma_data"
+            )
+            os.makedirs(persist_directory, exist_ok=True)
+            _client = chromadb.PersistentClient(
+                path=persist_directory,
+                settings=Settings(
+                    anonymized_telemetry=False,
+                    allow_reset=True,
+                ),
+            )
     return _client
 
 

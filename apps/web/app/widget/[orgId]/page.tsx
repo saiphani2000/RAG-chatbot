@@ -80,7 +80,7 @@ function ChatPanel({
 
   return (
     <>
-      <div className="flex flex-col h-full bg-[#f0f2f5] text-[#050505] font-sans antialiased">
+      <div className="flex flex-col h-full min-h-0 bg-[#f0f2f5] text-[#050505] font-sans antialiased">
         {/* Header — Dell-style with controls */}
         <div className="flex items-center gap-3 px-4 py-3 bg-[#1a1a2e] text-white shrink-0">
           <div className="flex items-center gap-2 flex-1 min-w-0">
@@ -136,10 +136,10 @@ function ChatPanel({
           </div>
         </div>
 
-        {/* Content */}
-        <div className="flex-1 overflow-y-auto flex flex-col">
+        {/* Content: one scrollable area for messages, input fixed at bottom */}
+        <div className="flex-1 flex flex-col min-h-0">
           {!hasStarted ? (
-            <div className="p-5 pb-2">
+            <div className="p-5 pb-2 overflow-y-auto flex-1 min-h-0">
               <h3 className="text-[22px] font-semibold text-[#050505] mb-2">How can I help you?</h3>
               <p className="text-[14px] text-[#65676b] leading-relaxed mb-4">
                 I can answer questions about our products and services, explain features, and help you find what you need. I can also connect you with our support team for account or technical help.
@@ -160,7 +160,7 @@ function ChatPanel({
               </div>
             </div>
           ) : (
-            <div className="flex-1 overflow-y-auto px-4 py-3 space-y-3">
+            <div className="flex-1 min-h-0 overflow-y-auto overflow-x-hidden px-4 py-3 space-y-3">
               {messages.map((m, i) => (
                 <div
                   key={i}

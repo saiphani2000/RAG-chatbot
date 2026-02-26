@@ -1,14 +1,17 @@
 """Vector retrieval for RAG using ChromaDB."""
 
+import logging
 from sqlmodel import Session, select
 from app.models import Chunk, Document
 from app.embeddings import get_embedding
 from app.chromadb_client import query_chunks_from_chroma
 
+logger = logging.getLogger(__name__)
+
 # Distance threshold: ChromaDB L2 distances for normalized embeddings range 0–2.
-# 1.5 keeps chunks with cosine similarity > ~0.125, which is broad enough to
-# capture semantically related content without pulling in entirely unrelated noise.
-DISTANCE_THRESHOLD = 1.5
+# 2.0 is permissive so we don't over-filter; we still return top-k by similarity.
+# If all results are above this, we still return the top ones so the model has context.
+DISTANCE_THRESHOLD = 2.0
 
 
 def retrieve_chunks(
@@ -29,9 +32,12 @@ def retrieve_chunks(
     if not chroma_results:
         return []
 
-    # Filter out low-relevance results by distance threshold
+    # Filter out very high-distance results; if none pass, still use top results so model has context
     relevant = [r for r in chroma_results if r.get("distance") is None or r["distance"] < DISTANCE_THRESHOLD]
     if not relevant:
+        relevant = chroma_results[:top_k]
+    if not relevant:
+        logger.info("retrieve_chunks: no chunks for org_id=%s (chroma returned %d)", org_id, len(chroma_results))
         return []
 
     # Get chunk IDs from ChromaDB results

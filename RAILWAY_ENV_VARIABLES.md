@@ -16,6 +16,16 @@ Set these in **Railway** → your service → **Variables** (or use **Variables*
 | **CLERK_SECRET_KEY** | Optional | [dashboard.clerk.com](https://dashboard.clerk.com) → API Keys | `sk_live_...` |
 | **RATE_LIMIT_PER_MINUTE** | Optional | — | `60` |
 
+**ChromaDB Cloud (recommended for production — keeps knowledge base across deploys):**
+
+| Variable | Required | Where to get it | Example |
+|----------|----------|-----------------|---------|
+| **CHROMA_API_KEY** | For Cloud | [Chroma Cloud](https://www.trychroma.com/) → create account → API key | (from Chroma dashboard) |
+| **CHROMA_TENANT** | If multi-tenant | Chroma Cloud dashboard → Tenant ID | `your-tenant-id` |
+| **CHROMA_DATABASE** | If multi-database | Chroma Cloud dashboard → Database name | `default` or your DB name |
+
+If **CHROMA_API_KEY** is set, the API uses **ChromaDB Cloud** instead of local `chroma_data/`, so your ingested documents persist across Railway redeploys. If you only have one tenant/database, you can leave **CHROMA_TENANT** and **CHROMA_DATABASE** empty (Chroma may infer them from the API key).
+
 **Optional (notifications):**
 
 | Variable | Example |
@@ -67,6 +77,11 @@ DATABASE_URL=<from Railway Postgres plugin>
 REDIS_URL=<from Railway Redis plugin>
 OPENAI_API_KEY=sk-proj-...
 RATE_LIMIT_PER_MINUTE=60
+
+# Optional: ChromaDB Cloud — keeps knowledge base across deploys
+CHROMA_API_KEY=<from Chroma Cloud dashboard>
+# CHROMA_TENANT=your-tenant-id
+# CHROMA_DATABASE=default
 ```
 
 **Web service:**
@@ -94,3 +109,4 @@ OPENAI_API_KEY=<same as API>
 - **DATABASE_URL** and **REDIS_URL**: If Postgres and Redis are Railway plugins in the same project, you can use **Variable References** (e.g. `${{Postgres.DATABASE_URL}}`) instead of pasting values.
 - **NEXT_PUBLIC_API_URL**: Must be the **public** URL of your API (e.g. `https://xxx.up.railway.app`). No trailing slash.
 - Use **production** Clerk keys (`pk_live_`, `sk_live_`) for the deployed web app.
+- **Knowledge base (ChromaDB)**: If **CHROMA_API_KEY** is set, the API uses **ChromaDB Cloud** and your knowledge base persists across redeploys. If not set, vectors are stored in `chroma_data/` on the API; on Railway that is ephemeral, so the index can be lost on redeploy (use Chroma Cloud or re-ingest after each deploy).
