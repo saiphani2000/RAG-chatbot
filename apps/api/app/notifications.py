@@ -11,6 +11,20 @@ from app.models import Integration
 settings = get_settings()
 
 
+def _format_user_contact(uc: dict | None) -> str:
+    """Format user_contact for display."""
+    if not uc:
+        return ""
+    parts = []
+    if uc.get("email"):
+        parts.append(f"Email: {uc['email']}")
+    if uc.get("phone"):
+        parts.append(f"Phone: {uc['phone']}")
+    if uc.get("visitor_id"):
+        parts.append(f"Visitor: {uc['visitor_id']}")
+    return "\n".join(parts) if parts else ""
+
+
 def _get_org_integrations(session: Session, org_id: str) -> dict:
     """Get integrations for org (slack webhook, smtp overrides)."""
     integrations = session.exec(
@@ -33,25 +47,44 @@ def send_escalation_notification(
     reason: str,
     user_contact: dict,
     session: Session,
+    conversation_id: str | None = None,
 ):
     """Send escalation notification via Slack and/or email."""
     integrations = _get_org_integrations(session, org_id)
+    cfg = get_settings()
+    dashboard_url = cfg.web_app_url.rstrip("/") if cfg.web_app_url else ""
+    conv_link = f"{dashboard_url}/dashboard/conversations/{conversation_id}" if dashboard_url and conversation_id else ""
 
-    msg = f"""*Support Escalation*
-
-*Reason:* {reason}
-*Conversation summary:* {conversation_summary}
-*User contact:* {user_contact or 'Not provided'}
-"""
+    # Slack Block Kit for rich formatting
+    blocks = [
+        {
+            "type": "header",
+            "text": {"type": "plain_text", "text": "🆕 Support Escalation", "emoji": True},
+        },
+        {
+            "type": "section",
+            "fields": [
+                {"type": "mrkdwn", "text": f"*Reason:*\n{reason}"},
+                {"type": "mrkdwn", "text": f"*Contact:*\n{_format_user_contact(user_contact) or 'Not provided'}"},
+            ],
+        },
+        {"type": "section", "text": {"type": "mrkdwn", "text": f"*Conversation preview:*\n```{conversation_summary[:800]}```"}},
+    ]
+    if conv_link:
+        blocks.append({
+            "type": "actions",
+            "elements": [{
+                "type": "button",
+                "text": {"type": "plain_text", "text": "View conversation", "emoji": True},
+                "url": conv_link,
+            }],
+        })
 
     if integrations["slack"]:
         try:
             with httpx.Client() as client:
-                client.post(
-                    integrations["slack"],
-                    json={"text": msg},
-                    timeout=10,
-                )
+                payload = {"blocks": blocks} if blocks else {"text": f"Support Escalation\nReason: {reason}\n{conversation_summary}"}
+                client.post(integrations["slack"], json=payload, timeout=10)
         except Exception:
             pass
 
@@ -63,7 +96,7 @@ def send_escalation_notification(
             port = smtp_cfg.get("port", settings.smtp_port)
             user = smtp_cfg.get("user") or settings.smtp_user
             password = smtp_cfg.get("password") or settings.smtp_password
-            body = f"Support Escalation\n\nReason: {reason}\n\nSummary: {conversation_summary}\n\nUser: {user_contact}"
+            body = f"Support Escalation\n\nReason: {reason}\n\nSummary: {conversation_summary}\n\nContact: {_format_user_contact(user_contact) or 'Not provided'}"
             msg_mime = MIMEMultipart()
             msg_mime["Subject"] = "Support Escalation - SupportCopilot"
             msg_mime["From"] = settings.smtp_from_email

@@ -1,6 +1,7 @@
 """Conversations API."""
 
 from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel
 from sqlmodel import Session, select
 
 from app.database import get_session
@@ -10,6 +11,10 @@ router = APIRouter(prefix="/conversations", tags=["conversations"])
 
 
 get_session_dep = get_session
+
+
+class AddMessageRequest(BaseModel):
+    content: str
 
 
 @router.get("")
@@ -32,3 +37,21 @@ def get_conversation(conversation_id: str, org_id: str, session: Session = Depen
             for m in msgs
         ],
     }
+
+
+@router.post("/{conversation_id}/messages")
+def add_message(conversation_id: str, org_id: str, body: AddMessageRequest, session: Session = Depends(get_session_dep)):
+    """Add a human reply to a conversation (support agent responds to visitor)."""
+    conv = session.get(Conversation, conversation_id)
+    if not conv or conv.org_id != org_id:
+        raise HTTPException(status_code=404, detail="Conversation not found")
+    content = (body.content or "").strip()
+    if not content:
+        raise HTTPException(status_code=400, detail="content is required")
+    msg = Message(conversation_id=conversation_id, role="assistant", content=content)
+    session.add(msg)
+    session.commit()
+    session.refresh(msg)
+    return {"id": msg.id, "role": msg.role, "content": msg.content, "created_at": msg.created_at.isoformat()}
+
+

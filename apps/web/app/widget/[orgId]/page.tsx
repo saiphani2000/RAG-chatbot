@@ -33,13 +33,40 @@ function ChatPanel({
   const [loading, setLoading] = useState(false);
   const [convId, setConvId] = useState<string | null>(null);
   const [showEscalate, setShowEscalate] = useState(false);
+  const [escalateEmail, setEscalateEmail] = useState("");
+  const [escalatePhone, setEscalatePhone] = useState("");
+  const [waitingForHuman, setWaitingForHuman] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
-  const send = async (escalate = false, presetMessage?: string) => {
+  // Poll for human replies when user has escalated
+  useEffect(() => {
+    if (!waitingForHuman || !convId || !orgId) return;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`${API_URL}/conversations/${convId}?org_id=${orgId}`);
+        if (!res.ok) return;
+        const data = await res.json();
+        const serverMsgs = (data.messages || []) as { role: string; content: string; citations?: unknown[] }[];
+        setMessages((prev) => {
+          if (serverMsgs.length <= prev.length) return prev;
+          return serverMsgs.map((m) => ({
+            role: m.role as "user" | "assistant",
+            content: m.content,
+            citations: m.citations,
+          }));
+        });
+      } catch {
+        /* ignore */
+      }
+    }, 20000);
+    return () => clearInterval(interval);
+  }, [waitingForHuman, convId, orgId]);
+
+  const send = async (escalate = false, presetMessage?: string, contact?: { email?: string; phone?: string }) => {
     const text = (presetMessage || input).trim();
     if (!orgId || (!text && !escalate)) return;
     if (text) setInput("");
@@ -47,16 +74,21 @@ function ChatPanel({
     if (text) setMessages((m) => [...m, { role: "user", content: text }]);
 
     try {
+      const body: Record<string, unknown> = {
+        org_id: orgId,
+        conversation_id: convId,
+        user_message: escalate ? "I need to talk to a human." : text,
+        visitor_id: "widget",
+        escalate,
+      };
+      if (escalate && contact) {
+        if (contact.email?.trim()) body.visitor_email = contact.email.trim();
+        if (contact.phone?.trim()) body.visitor_phone = contact.phone.trim();
+      }
       const res = await fetch(`${API_URL}/chat`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          org_id: orgId,
-          conversation_id: convId,
-          user_message: escalate ? "I need to talk to a human." : text,
-          visitor_id: "widget",
-          escalate,
-        }),
+        body: JSON.stringify(body),
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.detail || "Request failed");
@@ -65,7 +97,12 @@ function ChatPanel({
         ...m,
         { role: "assistant", content: data.answer, citations: data.citations },
       ]);
-      if (escalate) setShowEscalate(false);
+      if (escalate) {
+        setShowEscalate(false);
+        setEscalateEmail("");
+        setEscalatePhone("");
+        setWaitingForHuman(true);
+      }
     } catch (e) {
       setMessages((m) => [
         ...m,
@@ -264,17 +301,33 @@ function ChatPanel({
         </div>
       </div>
 
-      {/* Escalate modal */}
+      {/* Escalate modal with optional contact capture */}
       {showEscalate && (
         <div className="absolute inset-0 bg-black/40 flex items-center justify-center p-4 backdrop-blur-sm z-10">
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl border border-[#e4e6eb]">
             <p className="text-[15px] text-[#050505] font-medium mb-1">Connect with our team?</p>
-            <p className="text-[13px] text-[#65676b] mb-5">
-              We&apos;ll transfer this conversation to a human agent who can help.
+            <p className="text-[13px] text-[#65676b] mb-4">
+              We&apos;ll transfer this conversation to a human agent. How should we reach you? (optional but recommended)
             </p>
+            <div className="space-y-3 mb-5">
+              <input
+                type="email"
+                value={escalateEmail}
+                onChange={(e) => setEscalateEmail(e.target.value)}
+                placeholder="Email (optional)"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#f0f2f5] border border-[#e4e6eb] text-[15px] text-[#050505] placeholder:text-[#65676b] focus:outline-none focus:ring-2 focus:ring-[#0084ff]/30 focus:border-[#0084ff]"
+              />
+              <input
+                type="tel"
+                value={escalatePhone}
+                onChange={(e) => setEscalatePhone(e.target.value)}
+                placeholder="Phone (optional)"
+                className="w-full px-4 py-2.5 rounded-xl bg-[#f0f2f5] border border-[#e4e6eb] text-[15px] text-[#050505] placeholder:text-[#65676b] focus:outline-none focus:ring-2 focus:ring-[#0084ff]/30 focus:border-[#0084ff]"
+              />
+            </div>
             <div className="flex gap-2">
               <button
-                onClick={() => send(true)}
+                onClick={() => send(true, undefined, { email: escalateEmail, phone: escalatePhone })}
                 className="flex-1 py-2.5 rounded-xl bg-[#0084ff] text-white font-medium text-[15px] hover:bg-[#0073e6] transition"
               >
                 Yes, connect me

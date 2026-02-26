@@ -26,6 +26,8 @@ class ChatRequest(BaseModel):
     user_message: str
     visitor_id: Optional[str] = None
     escalate: Optional[bool] = None  # User clicked "Talk to human"
+    visitor_email: Optional[str] = None  # Optional contact for follow-up
+    visitor_phone: Optional[str] = None
 
 
 class ChatResponse(BaseModel):
@@ -72,21 +74,30 @@ def post_chat(req: ChatRequest, session: Session = Depends(get_session_dep)):
 
     # Manual escalate
     if req.escalate:
+        user_contact = {"visitor_id": req.visitor_id}
+        if req.visitor_email:
+            user_contact["email"] = req.visitor_email.strip()
+        if req.visitor_phone:
+            user_contact["phone"] = req.visitor_phone.strip()
         esc = Escalation(
             org_id=req.org_id,
             conversation_id=conv_id,
             reason="User requested human support",
             status="open",
-            user_contact={"visitor_id": req.visitor_id},
+            user_contact=user_contact,
         )
         session.add(esc)
         session.commit()
         # Build summary from messages
         msgs = list(session.exec(select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at)))
         summary = "\n".join(f"{m.role}: {m.content[:200]}" for m in msgs[-10:])
-        send_escalation_notification(req.org_id, summary, esc.reason, esc.user_contact, session)
+        send_escalation_notification(req.org_id, summary, esc.reason, esc.user_contact, session, conversation_id=conv_id)
+        answer = "We've notified our team and they'll reach out soon."
+        if user_contact.get("email") or user_contact.get("phone"):
+            answer += " If you shared contact details, they'll use those."
+        answer += " You can also send another message here — our team may reply in this chat."
         return ChatResponse(
-            answer="Your request has been escalated. Our team will reach out shortly.",
+            answer=answer,
             citations=[],
             should_escalate=True,
             escalation_reason="User requested human support",
@@ -141,7 +152,7 @@ def post_chat(req: ChatRequest, session: Session = Depends(get_session_dep)):
         session.refresh(esc)
         msgs = list(session.exec(select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at)))
         summary = "\n".join(f"{m.role}: {m.content[:200]}" for m in msgs[-10:])
-        send_escalation_notification(req.org_id, summary, esc.reason, esc.user_contact, session)
+        send_escalation_notification(req.org_id, summary, esc.reason, esc.user_contact, session, conversation_id=conv_id)
 
     return ChatResponse(
         answer=result["answer"],

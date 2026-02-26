@@ -21,6 +21,7 @@ class Settings(BaseSettings):
 
     # API
     api_base_url: str = "http://localhost:8000"
+    web_app_url: str = ""  # Dashboard URL for Slack/email links (e.g. https://app.example.com)
 
     # Notifications
     smtp_host: str = ""

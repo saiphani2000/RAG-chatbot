@@ -5,7 +5,13 @@ import Link from "next/link";
 import { useOrg } from "../hooks/useOrg";
 import { api } from "@/lib/api";
 
-type Esc = { id: string; conversation_id: string; reason: string; status: string; conversation_summary?: string; created_at: string };
+type Esc = { id: string; conversation_id: string; reason: string; status: string; conversation_summary?: string; user_contact?: { email?: string; phone?: string }; created_at: string };
+
+function isNew(createdAt: string): boolean {
+  const created = new Date(createdAt).getTime();
+  const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
+  return created > dayAgo;
+}
 
 export default function EscalationsPage() {
   const { orgId } = useOrg();
@@ -47,10 +53,24 @@ export default function EscalationsPage() {
           <div key={e.id} className="p-4 rounded-lg bg-zinc-900 border border-zinc-800">
             <div className="flex justify-between items-start">
               <div>
-                <Link href={`/dashboard/conversations/${e.conversation_id}`} className="text-violet-400 hover:underline">
-                  View conversation
-                </Link>
+                <div className="flex items-center gap-2">
+                  <Link href={`/dashboard/conversations/${e.conversation_id}`} className="text-violet-400 hover:underline">
+                    View conversation
+                  </Link>
+                  {isNew(e.created_at) && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/80 text-white uppercase">
+                      New
+                    </span>
+                  )}
+                </div>
                 <p className="text-zinc-400 mt-1">{e.reason}</p>
+                {e.user_contact && (e.user_contact.email || e.user_contact.phone) && (
+                  <p className="text-zinc-400 text-sm mt-1">
+                    {e.user_contact.email && <span>Email: {e.user_contact.email}</span>}
+                    {e.user_contact.email && e.user_contact.phone && " · "}
+                    {e.user_contact.phone && <span>Phone: {e.user_contact.phone}</span>}
+                  </p>
+                )}
                 {e.conversation_summary && <p className="text-zinc-500 text-sm mt-2">{e.conversation_summary.slice(0, 150)}...</p>}
               </div>
               <div className="flex items-center gap-2">

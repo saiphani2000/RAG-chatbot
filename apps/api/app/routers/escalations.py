@@ -26,6 +26,7 @@ def list_escalations(org_id: str, status: str | None = None, session: Session = 
             "reason": e.reason,
             "status": e.status,
             "conversation_summary": e.conversation_summary,
+            "user_contact": e.user_contact,
             "created_at": e.created_at.isoformat(),
         }
         for e in escs
