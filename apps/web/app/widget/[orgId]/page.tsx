@@ -50,7 +50,7 @@ function ChatPanel({
         const res = await fetch(`${API_URL}/conversations/${convId}?org_id=${orgId}`);
         if (!res.ok) return;
         const data = await res.json();
-        const serverMsgs = (data.messages || []) as { role: string; content: string; citations?: unknown[] }[];
+        const serverMsgs = (data.messages || []) as { role: string; content: string; citations?: { source_title: string; url?: string; quote: string }[] }[];
         setMessages((prev) => {
           if (serverMsgs.length <= prev.length) return prev;
           return serverMsgs.map((m) => ({
