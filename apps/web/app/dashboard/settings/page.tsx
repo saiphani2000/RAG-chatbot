@@ -9,6 +9,7 @@ export default function SettingsPage() {
   const [orgName, setOrgName] = useState("");
   const [slackWebhook, setSlackWebhook] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
+  const [webhookUrl, setWebhookUrl] = useState("");
 
   useEffect(() => {
     if (!orgId) return;
@@ -22,10 +23,13 @@ export default function SettingsPage() {
         const owner = list.find((i) => i.type === "owner_notification");
         const smtp = list.find((i) => i.type === "smtp");
         const slack = list.find((i) => i.type === "slack");
+        const webhook = list.find((i) => i.type === "webhook");
         const email = (owner?.config?.email as string) || (smtp?.config?.to_email as string) || "";
-        const webhook = (slack?.config?.webhook_url as string) || "";
+        const webh = (slack?.config?.webhook_url as string) || "";
+        const whUrl = (webhook?.config?.url as string) || "";
         setOwnerEmail(email || "");
-        setSlackWebhook(webhook || "");
+        setSlackWebhook(webh || "");
+        setWebhookUrl(whUrl || "");
       })
       .catch(console.error);
   }, [orgId]);
@@ -51,6 +55,14 @@ export default function SettingsPage() {
     api("/organizations/integrations", {
       method: "POST",
       body: JSON.stringify({ org_id: orgId, type: "owner_notification", config: { email: ownerEmail.trim() } }),
+    }).then(() => {}).catch(console.error);
+  };
+
+  const saveWebhook = () => {
+    if (!orgId) return;
+    api("/organizations/integrations", {
+      method: "POST",
+      body: JSON.stringify({ org_id: orgId, type: "webhook", config: { url: webhookUrl.trim() } }),
     }).then(() => {}).catch(console.error);
   };
 
@@ -84,6 +96,19 @@ export default function SettingsPage() {
           </div>
         </div>
         <div>
+          <label className="block text-sm text-zinc-400 mb-2">Webhook URL (for Zapier, Zendesk, etc.)</label>
+          <p className="text-zinc-500 text-xs mb-2">We POST a JSON payload to this URL when an escalation is created. Event: <code className="text-zinc-400">escalation.created</code></p>
+          <div className="flex gap-2">
+            <input
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+              placeholder="https://hooks.zapier.com/..."
+              className="flex-1 px-4 py-2 rounded bg-zinc-800 border border-zinc-700"
+            />
+            <button onClick={saveWebhook} className="px-4 py-2 rounded bg-violet-600">Save</button>
+          </div>
+        </div>
+        <div>
           <label className="block text-sm text-zinc-400 mb-2">Owner email (for escalation notifications)</label>
           <p className="text-zinc-500 text-xs mb-2">You will receive an email when a visitor clicks &quot;Talk to a human&quot;. Set SMTP env vars on the API for email to work.</p>
           <div className="flex gap-2">
@@ -96,6 +121,13 @@ export default function SettingsPage() {
             />
             <button onClick={saveOwnerEmail} className="px-4 py-2 rounded bg-violet-600">Save</button>
           </div>
+        </div>
+        <div>
+          <label className="block text-sm text-zinc-400 mb-2">Customer analytics (share with stakeholders)</label>
+          <p className="text-zinc-500 text-xs mb-2">A lightweight stats page your customers or internal teams can view. Share this link or embed in an iframe.</p>
+          <pre className="p-4 rounded bg-zinc-900 border border-zinc-800 text-sm overflow-x-auto mb-4">
+{`${typeof window !== "undefined" ? window.location.origin : ""}/analytics/${orgId}?days=7`}
+          </pre>
         </div>
         <div>
           <label className="block text-sm text-zinc-400 mb-2">Embed on your website</label>

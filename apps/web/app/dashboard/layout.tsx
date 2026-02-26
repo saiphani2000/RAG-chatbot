@@ -7,6 +7,7 @@ import { useOrg } from "./hooks/useOrg";
 
 const nav = [
   { href: "/dashboard", label: "Overview" },
+  { href: "/dashboard/analytics", label: "Analytics" },
   { href: "/dashboard/sources", label: "Sources" },
   { href: "/dashboard/conversations", label: "Conversations" },
   { href: "/dashboard/escalations", label: "Escalations" },

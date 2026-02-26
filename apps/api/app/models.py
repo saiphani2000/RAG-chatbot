@@ -118,6 +118,8 @@ class Escalation(SQLModel, table=True):
     status: str = Field(max_length=50, default="open")  # open, closed
     conversation_summary: Optional[str] = Field(default=None, sa_column=Column(Text))
     user_contact: Optional[dict] = Field(default=None, sa_column=Column(JSON))
+    claimed_by: Optional[str] = Field(default=None, max_length=255)  # user id or email who claimed
+    priority: str = Field(max_length=50, default="normal")  # normal, urgent
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

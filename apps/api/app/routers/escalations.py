@@ -1,5 +1,7 @@
 """Escalations API."""
 
+from datetime import datetime
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlmodel import Session, select
 
@@ -27,18 +29,41 @@ def list_escalations(org_id: str, status: str | None = None, session: Session = 
             "status": e.status,
             "conversation_summary": e.conversation_summary,
             "user_contact": e.user_contact,
+            "claimed_by": getattr(e, "claimed_by", None),
+            "priority": getattr(e, "priority", "normal"),
             "created_at": e.created_at.isoformat(),
+            "updated_at": e.updated_at.isoformat(),
         }
         for e in escs
     ]
 
 
 @router.patch("/{escalation_id}")
-def update_escalation(escalation_id: str, org_id: str, status: str, session: Session = Depends(get_session_dep)):
+def update_escalation(
+    escalation_id: str,
+    org_id: str,
+    status: str | None = None,
+    claimed_by: str | None = None,
+    priority: str | None = None,
+    session: Session = Depends(get_session_dep),
+):
+    """Update escalation via query params: status, claimed_by, priority."""
     esc = session.get(Escalation, escalation_id)
     if not esc or esc.org_id != org_id:
         raise HTTPException(status_code=404, detail="Escalation not found")
-    esc.status = status
+    if status is not None:
+        esc.status = status
+    if claimed_by is not None:
+        esc.claimed_by = claimed_by.strip() or None
+    if priority is not None and priority in ("normal", "urgent"):
+        esc.priority = priority
+    esc.updated_at = datetime.utcnow()
     session.add(esc)
     session.commit()
-    return {"id": esc.id, "status": esc.status}
+    session.refresh(esc)
+    return {
+        "id": esc.id,
+        "status": esc.status,
+        "claimed_by": getattr(esc, "claimed_by", None),
+        "priority": getattr(esc, "priority", "normal"),
+    }

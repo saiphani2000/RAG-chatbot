@@ -9,6 +9,8 @@ type Overview = {
   conversations_count: number;
   escalations_count: number;
   escalations_open: number;
+  escalations_last_7d?: number;
+  conversations_last_7d?: number;
 };
 
 export default function DashboardPage() {
@@ -26,11 +28,13 @@ export default function DashboardPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6">Overview</h1>
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4">
         <Card title="Sources" value={data.sources_count} />
         <Card title="Conversations" value={data.conversations_count} />
         <Card title="Escalations" value={data.escalations_count} />
         <Card title="Open Escalations" value={data.escalations_open} />
+        {data.conversations_last_7d != null && <Card title="Conversations (7d)" value={data.conversations_last_7d} />}
+        {data.escalations_last_7d != null && <Card title="Escalations (7d)" value={data.escalations_last_7d} />}
       </div>
     </div>
   );

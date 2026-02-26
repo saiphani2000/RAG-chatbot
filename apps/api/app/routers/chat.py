@@ -93,6 +93,7 @@ def post_chat(req: ChatRequest, session: Session = Depends(get_session_dep)):
         summary = "\n".join(f"{m.role}: {m.content[:200]}" for m in msgs[-10:])
         _send_escalation_in_background(
             req.org_id, summary, esc.reason, esc.user_contact or {}, conv_id,
+            escalation_id=esc.id, priority=getattr(esc, "priority", "normal") or "normal",
         )
         answer = "We've notified our team and they'll reach out soon."
         if user_contact.get("email") or user_contact.get("phone"):
@@ -174,6 +175,7 @@ def post_chat(req: ChatRequest, session: Session = Depends(get_session_dep)):
         summary = "\n".join(f"{m.role}: {m.content[:200]}" for m in msgs[-10:])
         _send_escalation_in_background(
             req.org_id, summary, esc.reason, esc.user_contact or {}, conv_id,
+            escalation_id=esc.id, priority=getattr(esc, "priority", "normal") or "normal",
         )
 
     return ChatResponse(
