@@ -11,7 +11,7 @@ from app.models import Conversation, Message, Escalation
 from app.retrieval import retrieve_chunks
 from app.chat import chat as chat_logic
 from app.rate_limit import check_rate_limit
-from app.notifications import send_escalation_notification
+from app.notifications import _send_escalation_in_background
 from config import get_settings
 
 logger = logging.getLogger(__name__)
@@ -91,7 +91,9 @@ def post_chat(req: ChatRequest, session: Session = Depends(get_session_dep)):
         # Build summary from messages
         msgs = list(session.exec(select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at)))
         summary = "\n".join(f"{m.role}: {m.content[:200]}" for m in msgs[-10:])
-        send_escalation_notification(req.org_id, summary, esc.reason, esc.user_contact, session, conversation_id=conv_id)
+        _send_escalation_in_background(
+            req.org_id, summary, esc.reason, esc.user_contact or {}, conv_id,
+        )
         answer = "We've notified our team and they'll reach out soon."
         if user_contact.get("email") or user_contact.get("phone"):
             answer += " If you shared contact details, they'll use those."
@@ -152,7 +154,9 @@ def post_chat(req: ChatRequest, session: Session = Depends(get_session_dep)):
         session.refresh(esc)
         msgs = list(session.exec(select(Message).where(Message.conversation_id == conv_id).order_by(Message.created_at)))
         summary = "\n".join(f"{m.role}: {m.content[:200]}" for m in msgs[-10:])
-        send_escalation_notification(req.org_id, summary, esc.reason, esc.user_contact, session, conversation_id=conv_id)
+        _send_escalation_in_background(
+            req.org_id, summary, esc.reason, esc.user_contact or {}, conv_id,
+        )
 
     return ChatResponse(
         answer=result["answer"],

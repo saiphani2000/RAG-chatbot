@@ -35,6 +35,7 @@ function ChatPanel({
   const [showEscalate, setShowEscalate] = useState(false);
   const [escalateEmail, setEscalateEmail] = useState("");
   const [escalatePhone, setEscalatePhone] = useState("");
+  const [escalateSubmitting, setEscalateSubmitting] = useState(false);
   const [waitingForHuman, setWaitingForHuman] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -74,6 +75,7 @@ function ChatPanel({
     if (!orgId || (!text && !escalate)) return;
     if (text) setInput("");
     setLoading(true);
+    if (escalate) setEscalateSubmitting(true);
     if (text) setMessages((m) => [...m, { role: "user", content: text }]);
 
     try {
@@ -113,6 +115,7 @@ function ChatPanel({
       ]);
     } finally {
       setLoading(false);
+      setEscalateSubmitting(false);
     }
   };
 
@@ -308,11 +311,19 @@ function ChatPanel({
       {showEscalate && (
         <div className="absolute inset-0 bg-black/40 flex items-center justify-center p-4 backdrop-blur-sm z-10">
           <div className="bg-white rounded-2xl p-6 max-w-sm w-full shadow-xl border border-[#e4e6eb]">
-            <p className="text-[15px] text-[#050505] font-medium mb-1">Connect with our team?</p>
-            <p className="text-[13px] text-[#65676b] mb-4">
-              We&apos;ll transfer this conversation to a human agent. How should we reach you? (optional but recommended)
-            </p>
-            <div className="space-y-3 mb-5">
+            {escalateSubmitting ? (
+              <div className="flex flex-col items-center justify-center py-6">
+                <div className="w-12 h-12 rounded-full border-4 border-[#0084ff]/30 border-t-[#0084ff] animate-spin mb-4" />
+                <p className="text-[15px] font-medium text-[#050505]">Connecting you with our team...</p>
+                <p className="text-[13px] text-[#65676b] mt-1">Please wait</p>
+              </div>
+            ) : (
+              <>
+                <p className="text-[15px] text-[#050505] font-medium mb-1">Connect with our team?</p>
+                <p className="text-[13px] text-[#65676b] mb-4">
+                  We&apos;ll transfer this conversation to a human agent. How should we reach you? (optional but recommended)
+                </p>
+                <div className="space-y-3 mb-5">
               <input
                 type="email"
                 value={escalateEmail}
@@ -342,6 +353,8 @@ function ChatPanel({
                 Cancel
               </button>
             </div>
+              </>
+            )}
           </div>
         </div>
       )}

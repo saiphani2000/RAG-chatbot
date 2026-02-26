@@ -1,14 +1,46 @@
 """Escalation notifications via SMTP and/or Slack."""
 
+import logging
 import smtplib
+import threading
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
+
 import httpx
 from config import get_settings
 from sqlmodel import Session, select
+
+from app.database import engine
 from app.models import Integration
 
+logger = logging.getLogger(__name__)
 settings = get_settings()
+
+
+def _send_escalation_in_background(
+    org_id: str,
+    conversation_summary: str,
+    reason: str,
+    user_contact: dict,
+    conversation_id: str | None,
+):
+    """Run send_escalation_notification in a background thread (uses fresh session)."""
+
+    def _run():
+        try:
+            with Session(engine) as session:
+                send_escalation_notification(
+                    org_id,
+                    conversation_summary,
+                    reason,
+                    user_contact,
+                    session,
+                    conversation_id=conversation_id,
+                )
+        except Exception as e:
+            logger.exception("Background escalation notification failed: %s", e)
+
+    threading.Thread(target=_run, daemon=True).start()
 
 
 def _format_user_contact(uc: dict | None) -> str:
@@ -88,13 +120,18 @@ def send_escalation_notification(
             with httpx.Client() as client:
                 payload = {"blocks": blocks} if blocks else {"text": f"Support Escalation\nReason: {reason}\n{conversation_summary}"}
                 client.post(integrations["slack"], json=payload, timeout=10)
-        except Exception:
-            pass
+            logger.info("Slack escalation notification sent for org_id=%s", org_id)
+        except Exception as e:
+            logger.warning("Slack notification failed for org_id=%s: %s", org_id, e)
 
     smtp_cfg = integrations["smtp"] or {}
     host = smtp_cfg.get("host") or settings.smtp_host
     to_email = smtp_cfg.get("to_email") or integrations.get("owner_email") or settings.escalation_owner_email or ""
-    if host and settings.smtp_from_email and to_email:
+    if not host or not settings.smtp_from_email:
+        logger.info("Email skipped: SMTP host or from_email not configured")
+    elif not to_email:
+        logger.info("Email skipped: no to_email (set owner email in Settings or ESCALATION_OWNER_EMAIL env)")
+    else:
         try:
             port = smtp_cfg.get("port", settings.smtp_port)
             user = smtp_cfg.get("user") or settings.smtp_user
@@ -105,10 +142,11 @@ def send_escalation_notification(
             msg_mime["From"] = settings.smtp_from_email
             msg_mime["To"] = to_email
             msg_mime.attach(MIMEText(body, "plain"))
-            with smtplib.SMTP(host, port) as server:
+            with smtplib.SMTP(host, port, timeout=10) as server:
                 server.starttls()
                 if user and password:
                     server.login(user, password)
                 server.sendmail(settings.smtp_from_email, [to_email], msg_mime.as_string())
-        except Exception:
-            pass
+            logger.info("Email escalation notification sent to %s for org_id=%s", to_email, org_id)
+        except Exception as e:
+            logger.warning("Email notification failed for org_id=%s (to=%s): %s", org_id, to_email, e)
