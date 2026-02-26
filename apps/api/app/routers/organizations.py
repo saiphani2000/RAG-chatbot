@@ -117,4 +117,4 @@ def add_integration(req: AddIntegrationRequest, session: Session = Depends(get_s
 @router.get("/{org_id}/integrations")
 def list_integrations(org_id: str, session: Session = Depends(get_session_dep)):
     integrations = list(session.exec(select(Integration).where(Integration.org_id == org_id)))
-    return [{"id": i.id, "type": i.type} for i in integrations]
+    return [{"id": i.id, "type": i.type, "config": i.config or {}} for i in integrations]

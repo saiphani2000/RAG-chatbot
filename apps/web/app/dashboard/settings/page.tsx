@@ -8,10 +8,26 @@ export default function SettingsPage() {
   const { orgId } = useOrg();
   const [orgName, setOrgName] = useState("");
   const [slackWebhook, setSlackWebhook] = useState("");
+  const [ownerEmail, setOwnerEmail] = useState("");
 
   useEffect(() => {
     if (!orgId) return;
     api<{ name: string }>(`/organizations/${orgId}`).then((r) => setOrgName(r.name)).catch(console.error);
+  }, [orgId]);
+
+  useEffect(() => {
+    if (!orgId) return;
+    api<{ id: string; type: string; config: Record<string, unknown> }[]>(`/organizations/${orgId}/integrations`)
+      .then((list) => {
+        const owner = list.find((i) => i.type === "owner_notification");
+        const smtp = list.find((i) => i.type === "smtp");
+        const slack = list.find((i) => i.type === "slack");
+        const email = (owner?.config?.email as string) || (smtp?.config?.to_email as string) || "";
+        const webhook = (slack?.config?.webhook_url as string) || "";
+        setOwnerEmail(email || "");
+        setSlackWebhook(webhook || "");
+      })
+      .catch(console.error);
   }, [orgId]);
 
   const saveOrg = () => {
@@ -27,6 +43,14 @@ export default function SettingsPage() {
     api("/organizations/integrations", {
       method: "POST",
       body: JSON.stringify({ org_id: orgId, type: "slack", config: { webhook_url: slackWebhook } }),
+    }).then(() => {}).catch(console.error);
+  };
+
+  const saveOwnerEmail = () => {
+    if (!orgId) return;
+    api("/organizations/integrations", {
+      method: "POST",
+      body: JSON.stringify({ org_id: orgId, type: "owner_notification", config: { email: ownerEmail.trim() } }),
     }).then(() => {}).catch(console.error);
   };
 
@@ -57,6 +81,20 @@ export default function SettingsPage() {
               className="flex-1 px-4 py-2 rounded bg-zinc-800 border border-zinc-700"
             />
             <button onClick={saveSlack} className="px-4 py-2 rounded bg-violet-600">Save</button>
+          </div>
+        </div>
+        <div>
+          <label className="block text-sm text-zinc-400 mb-2">Owner email (for escalation notifications)</label>
+          <p className="text-zinc-500 text-xs mb-2">You will receive an email when a visitor clicks &quot;Talk to a human&quot;. Set SMTP env vars on the API for email to work.</p>
+          <div className="flex gap-2">
+            <input
+              type="email"
+              value={ownerEmail}
+              onChange={(e) => setOwnerEmail(e.target.value)}
+              placeholder="owner@yourcompany.com"
+              className="flex-1 px-4 py-2 rounded bg-zinc-800 border border-zinc-700"
+            />
+            <button onClick={saveOwnerEmail} className="px-4 py-2 rounded bg-violet-600">Save</button>
           </div>
         </div>
         <div>

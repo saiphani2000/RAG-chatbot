@@ -29,6 +29,7 @@ class Settings(BaseSettings):
     smtp_user: str = ""
     smtp_password: str = ""
     smtp_from_email: str = "support@supportcopilot.local"
+    escalation_owner_email: str = ""  # Owner email for escalation notifications (fallback)
     slack_webhook_url: str = ""
 
     # Rate limiting

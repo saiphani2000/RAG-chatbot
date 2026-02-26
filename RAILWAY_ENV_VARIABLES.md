@@ -31,6 +31,7 @@ If **CHROMA_API_KEY** is set, the API uses **ChromaDB Cloud** instead of local `
 | Variable | Example |
 |----------|---------|
 | WEB_APP_URL | `https://your-app.up.railway.app` — Dashboard URL for Slack "View conversation" links |
+| ESCALATION_OWNER_EMAIL | `owner@yourcompany.com` — Email to receive "Talk to human" notifications (used when no org owner email is set in Settings) |
 | SMTP_HOST | `smtp.gmail.com` |
 | SMTP_PORT | `587` |
 | SMTP_USER | your@email.com |

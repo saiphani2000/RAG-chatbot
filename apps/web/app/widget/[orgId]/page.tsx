@@ -45,14 +45,15 @@ function ChatPanel({
   // Poll for human replies when user has escalated
   useEffect(() => {
     if (!waitingForHuman || !convId || !orgId) return;
-    const interval = setInterval(async () => {
+    const doPoll = async () => {
       try {
         const res = await fetch(`${API_URL}/conversations/${convId}?org_id=${orgId}`);
         if (!res.ok) return;
         const data = await res.json();
         const serverMsgs = (data.messages || []) as { role: string; content: string; citations?: { source_title: string; url?: string; quote: string }[] }[];
         setMessages((prev) => {
-          if (serverMsgs.length <= prev.length) return prev;
+          // Always sync from server when it has more messages (e.g. human replied)
+          if (serverMsgs.length < prev.length) return prev;
           return serverMsgs.map((m) => ({
             role: m.role as "user" | "assistant",
             content: m.content,
@@ -62,7 +63,9 @@ function ChatPanel({
       } catch {
         /* ignore */
       }
-    }, 20000);
+    };
+    doPoll(); // Immediate poll
+    const interval = setInterval(doPoll, 5000); // Every 5 seconds
     return () => clearInterval(interval);
   }, [waitingForHuman, convId, orgId]);
 

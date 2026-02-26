@@ -26,16 +26,19 @@ def _format_user_contact(uc: dict | None) -> str:
 
 
 def _get_org_integrations(session: Session, org_id: str) -> dict:
-    """Get integrations for org (slack webhook, smtp overrides)."""
+    """Get integrations for org (slack webhook, smtp overrides, owner email)."""
     integrations = session.exec(
         select(Integration).where(Integration.org_id == org_id)
     ).all()
-    result = {"slack": None, "smtp": {}}
+    result = {"slack": None, "smtp": {}, "owner_email": None}
     for i in integrations:
         if i.type == "slack":
             result["slack"] = i.config.get("webhook_url") or settings.slack_webhook_url
         elif i.type == "smtp":
-            result["smtp"] = i.config
+            result["smtp"] = i.config or {}
+            result["owner_email"] = result["owner_email"] or (i.config or {}).get("to_email")
+        elif i.type == "owner_notification":
+            result["owner_email"] = result["owner_email"] or (i.config or {}).get("email")
     if not result["slack"]:
         result["slack"] = settings.slack_webhook_url
     return result
@@ -90,7 +93,7 @@ def send_escalation_notification(
 
     smtp_cfg = integrations["smtp"] or {}
     host = smtp_cfg.get("host") or settings.smtp_host
-    to_email = smtp_cfg.get("to_email", "")
+    to_email = smtp_cfg.get("to_email") or integrations.get("owner_email") or settings.escalation_owner_email or ""
     if host and settings.smtp_from_email and to_email:
         try:
             port = smtp_cfg.get("port", settings.smtp_port)
