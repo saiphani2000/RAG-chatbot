@@ -107,6 +107,24 @@ def post_chat(req: ChatRequest, session: Session = Depends(get_session_dep)):
             message_id=user_msg.id,
         )
 
+    # If conversation has an open escalation, don't use RAG — let human handle it
+    open_esc = session.exec(
+        select(Escalation).where(
+            Escalation.conversation_id == conv_id,
+            Escalation.org_id == req.org_id,
+            Escalation.status == "open",
+        )
+    ).first()
+    if open_esc:
+        return ChatResponse(
+            answer="Your message has been sent. Our team will reply here shortly.",
+            citations=[],
+            should_escalate=False,
+            escalation_reason=None,
+            conversation_id=conv_id,
+            message_id=user_msg.id,
+        )
+
     # Fetch recent conversation history to give the LLM multi-turn context
     prior_messages = list(
         session.exec(
