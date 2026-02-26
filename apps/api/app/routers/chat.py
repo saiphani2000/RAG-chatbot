@@ -91,9 +91,25 @@ def post_chat(req: ChatRequest, session: Session = Depends(get_session_dep)):
             message_id=user_msg.id,
         )
 
+    # Fetch recent conversation history to give the LLM multi-turn context
+    prior_messages = list(
+        session.exec(
+            select(Message)
+            .where(Message.conversation_id == conv_id)
+            .order_by(Message.created_at)
+        )
+    )
+    # Exclude the user message we just saved (last item) so we don't duplicate it
+    prior_messages = prior_messages[:-1]
+    conversation_history = [
+        {"role": m.role, "content": m.content}
+        for m in prior_messages
+        if m.role in ("user", "assistant") and m.content
+    ]
+
     # Retrieve and generate
     chunks = retrieve_chunks(session, req.org_id, req.user_message, top_k=8)
-    result = chat_logic(req.org_id, req.user_message, chunks)
+    result = chat_logic(req.org_id, req.user_message, chunks, conversation_history)
 
     # Save assistant message
     asst_msg = Message(

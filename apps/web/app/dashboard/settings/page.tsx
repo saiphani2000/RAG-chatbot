@@ -61,13 +61,27 @@ export default function SettingsPage() {
         </div>
         <div>
           <label className="block text-sm text-zinc-400 mb-2">Embed on your website</label>
-          <p className="text-zinc-500 text-sm mb-2">Paste this before <code className="text-zinc-400">&lt;/body&gt;</code> on any page. The widget appears as a button in the bottom-right; clicking it opens the chat panel.</p>
+          <p className="text-zinc-500 text-sm mb-2">
+            Paste this before <code className="text-zinc-400">&lt;/body&gt;</code> on any page. The iframe starts at button height and expands automatically as the chat opens — no blank space.
+          </p>
           <pre className="p-4 rounded bg-zinc-900 border border-zinc-800 text-sm overflow-x-auto whitespace-pre-wrap break-all">
 {`<iframe
+  id="supportcopilot-widget"
   src="${typeof window !== "undefined" ? window.location.origin : ""}/widget/${orgId}"
   title="Virtual Assistant"
-  style="position:fixed;bottom:24px;right:24px;width:420px;height:700px;border:none;border-radius:12px;box-shadow:0 4px 24px rgba(0,0,0,0.15);z-index:999999;"
-></iframe>`}
+  style="position:fixed;bottom:24px;right:24px;width:420px;height:72px;border:none;border-radius:16px;z-index:999999;overflow:hidden;transition:height 0.3s ease,box-shadow 0.3s ease;"
+></iframe>
+<script>
+(function(){
+  var iframe = document.getElementById('supportcopilot-widget');
+  window.addEventListener('message', function(e) {
+    if (!e.data || e.data.type !== 'supportcopilot-resize' || !iframe) return;
+    var h = Math.min(e.data.height, 700);
+    iframe.style.height = h + 'px';
+    iframe.style.boxShadow = h > 80 ? '0 8px 32px rgba(0,0,0,0.18)' : 'none';
+  });
+})();
+</script>`}
           </pre>
           <p className="text-zinc-500 text-xs mt-2">See <strong>IMPLEMENT_WIDGET_ON_WEBSITE.md</strong> in the project root for full instructions.</p>
         </div>
