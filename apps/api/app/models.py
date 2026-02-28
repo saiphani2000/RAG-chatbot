@@ -3,6 +3,8 @@
 from datetime import datetime
 from typing import Optional
 from uuid import UUID, uuid4
+
+from sqlalchemy import Column, Text, JSON
 from sqlmodel import Field, SQLModel, Relationship
 
 
