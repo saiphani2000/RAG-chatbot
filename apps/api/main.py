@@ -6,7 +6,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.database import init_db
-from app.routers import chat, sources, conversations, escalations, organizations, evals, dashboard, analytics
+from app.routers import chat, sources, conversations, escalations, organizations, evals, dashboard, analytics, billing
 
 
 @asynccontextmanager
@@ -37,6 +37,7 @@ app.include_router(organizations.router)
 app.include_router(evals.router)
 app.include_router(dashboard.router)
 app.include_router(analytics.router)
+app.include_router(billing.router)
 
 
 @app.get("/health")

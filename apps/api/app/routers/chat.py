@@ -8,6 +8,7 @@ from typing import Optional
 
 from app.database import get_session
 from app.models import Conversation, Message, Escalation
+from app.plan_limits import check_conversations_limit
 from app.retrieval import retrieve_chunks, LOW_CONFIDENCE_DISTANCE
 from app.chat import chat as chat_logic
 from app.rate_limit import check_rate_limit
@@ -68,6 +69,7 @@ def post_chat(req: ChatRequest, request: Request, session: Session = Depends(get
 
     conv_id = req.conversation_id
     if not conv_id:
+        check_conversations_limit(session, req.org_id)
         conv = Conversation(org_id=req.org_id, visitor_id=req.visitor_id)
         session.add(conv)
         session.commit()

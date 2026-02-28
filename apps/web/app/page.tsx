@@ -231,7 +231,7 @@ export default function Home() {
             Simple pricing that scales with you
           </h2>
           <p className="mt-4 max-w-2xl text-lg text-zinc-400">
-            Start free, upgrade when you need more. No hidden fees.
+            Start from $2/mo, upgrade when you need more. No hidden fees.
           </p>
           <div className="mt-16 grid gap-8 md:grid-cols-3">
             {/* Starter */}
@@ -239,7 +239,7 @@ export default function Home() {
               <h3 className="font-heading text-xl font-semibold text-white">Starter</h3>
               <p className="mt-2 text-zinc-400">Try everything. Perfect for small sites and side projects.</p>
               <div className="mt-6 flex items-baseline gap-1">
-                <span className="font-heading text-4xl font-bold text-white">$0</span>
+                <span className="font-heading text-4xl font-bold text-white">$2</span>
                 <span className="text-zinc-500">/month</span>
               </div>
               <ul className="mt-8 space-y-4 text-sm text-zinc-300">
@@ -253,7 +253,7 @@ export default function Home() {
                 href="/sign-up"
                 className="mt-8 block w-full rounded-xl border border-zinc-600 py-3 text-center text-sm font-medium text-white transition hover:border-violet-500 hover:bg-white/5"
               >
-                Get started free
+                Get started
               </Link>
             </div>
 
@@ -265,10 +265,10 @@ export default function Home() {
               <h3 className="font-heading text-xl font-semibold text-white">Pro</h3>
               <p className="mt-2 text-zinc-400">For growing teams. Start with a 14-day free trial—no card required.</p>
               <div className="mt-6 flex items-baseline gap-1">
-                <span className="font-heading text-4xl font-bold text-white">$79</span>
+                <span className="font-heading text-4xl font-bold text-white">$50</span>
                 <span className="text-zinc-500">/month</span>
               </div>
-              <p className="mt-2 text-sm text-emerald-400">Save 2 months — $790/year when billed annually</p>
+              <p className="mt-2 text-sm text-emerald-400">Save 2 months — $500/year when billed annually</p>
               <ul className="mt-8 space-y-4 text-sm text-zinc-300">
                 <li className="flex items-center gap-2">Everything in Starter</li>
                 <li className="flex items-center gap-2">Unlimited sources & conversations</li>

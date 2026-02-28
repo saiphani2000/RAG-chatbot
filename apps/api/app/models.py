@@ -3,8 +3,6 @@
 from datetime import datetime
 from typing import Optional
 from uuid import UUID, uuid4
-
-from sqlalchemy import Column, Text, JSON
 from sqlmodel import Field, SQLModel, Relationship
 
 
@@ -21,6 +19,8 @@ class Organization(SQLModel, table=True):
     id: str = Field(default_factory=uuid7_str, primary_key=True)
     clerk_org_id: Optional[str] = Field(default=None, max_length=255, index=True)
     name: str = Field(max_length=255)
+    plan: str = Field(max_length=50, default="starter")  # starter | pro | business
+    stripe_customer_id: Optional[str] = Field(default=None, max_length=255)
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

@@ -1,0 +1,188 @@
+"""Billing: Stripe Checkout, Customer Portal, and webhooks."""
+
+import logging
+from fastapi import APIRouter, Depends, HTTPException, Request, Header
+from fastapi.responses import JSONResponse
+from sqlmodel import Session, select
+from pydantic import BaseModel
+from typing import Optional
+
+import stripe
+from config import get_settings
+from app.database import get_session
+from app.models import Organization
+from app.plan_limits import PLAN_PRO, PLAN_STARTER
+
+logger = logging.getLogger(__name__)
+router = APIRouter(prefix="/billing", tags=["billing"])
+get_session_dep = get_session
+settings = get_settings()
+
+if settings.stripe_secret_key:
+    stripe.api_key = settings.stripe_secret_key
+
+
+class CreateCheckoutRequest(BaseModel):
+    org_id: str
+    price_id: Optional[str] = None
+    plan: Optional[str] = None  # pro_monthly | pro_annual
+    success_url: str
+    cancel_url: str
+    customer_email: Optional[str] = None
+
+
+class CreatePortalRequest(BaseModel):
+    org_id: str
+    return_url: str
+
+
+@router.post("/create-checkout-session")
+def create_checkout_session(
+    req: CreateCheckoutRequest,
+    session: Session = Depends(get_session_dep),
+):
+    """Create a Stripe Checkout session for subscribing to Pro. Links subscription to org via client_reference_id."""
+    if not settings.stripe_secret_key:
+        raise HTTPException(status_code=503, detail="Billing is not configured")
+    org = session.get(Organization, req.org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    price_id = req.price_id
+    if not price_id and req.plan:
+        if req.plan == "pro_monthly" and settings.stripe_price_pro_monthly:
+            price_id = settings.stripe_price_pro_monthly
+        elif req.plan == "pro_annual" and settings.stripe_price_pro_annual:
+            price_id = settings.stripe_price_pro_annual
+    if not price_id:
+        raise HTTPException(
+            status_code=400,
+            detail="Provide price_id or plan (pro_monthly / pro_annual). Configure STRIPE_PRICE_PRO_MONTHLY and STRIPE_PRICE_PRO_ANNUAL.",
+        )
+
+    try:
+        kwargs = {
+            "mode": "subscription",
+            "line_items": [{"price": price_id, "quantity": 1}],
+            "success_url": req.success_url,
+            "cancel_url": req.cancel_url,
+            "client_reference_id": req.org_id,
+            "metadata": {"org_id": req.org_id},
+        }
+        if getattr(org, "stripe_customer_id", None):
+            kwargs["customer"] = org.stripe_customer_id
+        elif req.customer_email:
+            kwargs["customer_email"] = req.customer_email.strip()
+        else:
+            raise HTTPException(
+                status_code=400,
+                detail="Provide customer_email or ensure org has a Stripe customer (visit Billing first).",
+            )
+        checkout = stripe.checkout.Session.create(**kwargs)
+        return {"url": checkout.url, "session_id": checkout.id}
+    except stripe.error.StripeError as e:
+        logger.exception("Stripe checkout error: %s", e)
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/create-portal-session")
+def create_portal_session(
+    req: CreatePortalRequest,
+    session_db: Session = Depends(get_session_dep),
+):
+    """Create a Stripe Customer Billing Portal session. Creates Stripe customer for org if needed."""
+    if not settings.stripe_secret_key:
+        raise HTTPException(status_code=503, detail="Billing is not configured")
+    org = session_db.get(Organization, req.org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    customer_id = getattr(org, "stripe_customer_id", None)
+    if not customer_id:
+        try:
+            customer = stripe.Customer.create(
+                metadata={"org_id": req.org_id},
+                description=f"SupportCopilot org {req.org_id}",
+            )
+            customer_id = customer.id
+            org.stripe_customer_id = customer_id
+            session_db.add(org)
+            session_db.commit()
+        except stripe.error.StripeError as e:
+            logger.exception("Stripe customer create error: %s", e)
+            raise HTTPException(status_code=400, detail=str(e))
+
+    try:
+        portal = stripe.billing_portal.Session.create(
+            customer=customer_id,
+            return_url=req.return_url,
+        )
+        return {"url": portal.url}
+    except stripe.error.StripeError as e:
+        logger.exception("Stripe portal error: %s", e)
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/webhook")
+async def stripe_webhook(
+    request: Request,
+    stripe_signature: Optional[str] = Header(None, alias="Stripe-Signature"),
+    session_db: Session = Depends(get_session_dep),
+):
+    """Handle Stripe webhooks: subscription created/updated/deleted → update org plan."""
+    if not settings.stripe_webhook_secret:
+        raise HTTPException(status_code=503, detail="Webhook secret not configured")
+    payload = await request.body()
+    if not stripe_signature:
+        raise HTTPException(status_code=400, detail="Missing Stripe-Signature")
+    try:
+        event = stripe.Webhook.construct_event(
+            payload, stripe_signature, settings.stripe_webhook_secret
+        )
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail="Invalid payload")
+    except stripe.SignatureVerificationError as e:
+        raise HTTPException(status_code=400, detail="Invalid signature")
+
+    if event.type == "checkout.session.completed":
+        sess = event.data.object
+        org_id = sess.get("client_reference_id") or (sess.get("metadata") or {}).get("org_id")
+        if not org_id:
+            logger.warning("Webhook checkout.session.completed missing org_id")
+            return JSONResponse(content={"received": True})
+        org = session_db.get(Organization, org_id)
+        if org:
+            org.stripe_customer_id = sess.get("customer") or getattr(org, "stripe_customer_id", None)
+            org.plan = PLAN_PRO
+            session_db.add(org)
+            session_db.commit()
+            logger.info("Updated org %s to Pro after checkout", org_id)
+
+    elif event.type == "customer.subscription.updated":
+        sub = event.data.object
+        customer_id = sub.get("customer")
+        plan = PLAN_PRO if sub.get("status") in ("active", "trialing") else PLAN_STARTER
+        orgs = list(session_db.exec(
+            select(Organization).where(Organization.stripe_customer_id == customer_id)
+        ))
+        for org in orgs:
+            org.plan = plan
+            session_db.add(org)
+        session_db.commit()
+        if orgs:
+            logger.info("Updated %d org(s) to plan %s after subscription.updated", len(orgs), plan)
+
+    elif event.type == "customer.subscription.deleted":
+        sub = event.data.object
+        customer_id = sub.get("customer")
+        orgs = list(session_db.exec(
+            select(Organization).where(Organization.stripe_customer_id == customer_id)
+        ))
+        for org in orgs:
+            org.plan = PLAN_STARTER
+            session_db.add(org)
+        session_db.commit()
+        if orgs:
+            logger.info("Downgraded %d org(s) to Starter after subscription.deleted", len(orgs))
+
+    return JSONResponse(content={"received": True})

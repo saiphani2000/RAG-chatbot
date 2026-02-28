@@ -12,6 +12,7 @@ const nav = [
   { href: "/dashboard/conversations", label: "Conversations" },
   { href: "/dashboard/escalations", label: "Escalations" },
   { href: "/dashboard/settings", label: "Settings" },
+  { href: "/dashboard/billing", label: "Billing" },
   { href: "/dashboard/evals", label: "Evals" },
 ];
 

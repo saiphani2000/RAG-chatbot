@@ -12,6 +12,7 @@ from typing import Optional
 
 from app.database import get_session
 from app.models import Source, Document, Chunk
+from app.plan_limits import check_sources_limit
 from app.tasks import run_website_ingestion, run_faq_ingestion
 from app.file_ingestion import run_file_ingestion, SUPPORTED_EXTENSIONS
 from app.chromadb_client import delete_chunks_from_chroma
@@ -75,6 +76,7 @@ def _source_detail(source: Source, session: Session) -> dict:
 
 @router.post("/website")
 def add_website(req: AddWebsiteRequest, session: Session = Depends(get_session_dep)):
+    check_sources_limit(session, req.org_id)
     source = Source(
         org_id=req.org_id,
         type="website",
@@ -92,6 +94,7 @@ def add_website(req: AddWebsiteRequest, session: Session = Depends(get_session_d
 
 @router.post("/faq")
 def add_faq(req: AddFAQRequest, session: Session = Depends(get_session_dep)):
+    check_sources_limit(session, req.org_id)
     source = Source(
         org_id=req.org_id,
         type="faq",
@@ -115,6 +118,7 @@ def upload_file(
     session: Session = Depends(get_session_dep),
 ):
     """Upload a document file (PDF, DOCX, TXT, MD, CSV, HTML) and queue indexing."""
+    check_sources_limit(session, org_id)
     filename = file.filename or "upload"
     ext = os.path.splitext(filename)[1].lower()
 

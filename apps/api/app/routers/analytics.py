@@ -4,11 +4,12 @@ from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, HTTPException
 from sqlmodel import Session, select
 
 from app.database import get_session
 from app.models import Conversation, Message, Escalation, Source, Chunk, Document
+from app.plan_limits import is_pro_or_business
 
 router = APIRouter(prefix="/analytics", tags=["analytics"])
 
@@ -38,8 +39,13 @@ def get_analytics_overview(
 ) -> dict[str, Any]:
     """
     Comprehensive analytics for an organization.
-    Returns KPIs, time series, distributions, and behavioral metrics.
+    Pro and Business plans only. Starter can use /analytics/summary.
     """
+    if not is_pro_or_business(session, org_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Full analytics (deflection, time series, top sources) are available on Pro and Business plans. Upgrade in Billing.",
+        )
     now = datetime.utcnow()
     start = now - timedelta(days=days)
 

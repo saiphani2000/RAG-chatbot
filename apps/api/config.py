@@ -35,6 +35,13 @@ class Settings(BaseSettings):
     # Rate limiting
     rate_limit_per_minute: int = 60
 
+    # Stripe billing
+    stripe_secret_key: str = ""
+    stripe_webhook_secret: str = ""
+    stripe_price_starter: str = ""   # Price ID for Starter $2/mo (optional; default plan is starter without Stripe)
+    stripe_price_pro_monthly: str = ""
+    stripe_price_pro_annual: str = ""
+
     # ChromaDB Cloud (optional). If set, use Chroma Cloud instead of local chroma_data/
     chroma_api_key: str = ""
     chroma_tenant: str = ""

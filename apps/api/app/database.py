@@ -37,6 +37,14 @@ def init_db():
             conn.commit()
     except Exception:
         pass  # Columns may already exist; safe to ignore
+    # Billing: add plan and stripe_customer_id to organizations
+    try:
+        with engine.connect() as conn:
+            conn.execute(text("ALTER TABLE organizations ADD COLUMN IF NOT EXISTS plan VARCHAR(50) DEFAULT 'starter'"))
+            conn.execute(text("ALTER TABLE organizations ADD COLUMN IF NOT EXISTS stripe_customer_id VARCHAR(255)"))
+            conn.commit()
+    except Exception:
+        pass
     run_data_retention()
 
 
