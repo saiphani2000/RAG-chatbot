@@ -72,6 +72,18 @@ def get_analytics_overview(
     escalation_rate = (
         (convs_with_esc / len(convs_in_range) * 100) if convs_in_range else 0
     )
+    deflection_rate_pct = 100 - escalation_rate if convs_in_range else 0
+
+    # Leads captured: escalations with email or phone
+    leads_captured = sum(
+        1 for e in escs_in_range
+        if (e.user_contact or {}) and ((e.user_contact.get("email") or e.user_contact.get("phone")))
+    )
+
+    # Cost estimate: deflected conversations * avg support mins per chat → hours saved (assume 5 min/chat)
+    avg_mins_per_support_chat = 5
+    deflected_count = len(convs_in_range) - convs_with_esc
+    cost_estimate_hours_saved = round(deflected_count * avg_mins_per_support_chat / 60, 1) if convs_in_range else 0
 
     messages_per_conv = (
         total_messages / len(convs_in_range) if convs_in_range else 0
@@ -164,6 +176,27 @@ def get_analytics_overview(
         for k, v in sorted(reason_counts.items(), key=lambda x: -x[1])
     ][:15]
 
+    # Top unanswered: last user message before escalation (proxy for "what customers ask that KB doesn't answer")
+    top_unanswered: list[dict[str, Any]] = []
+    for e in escs_in_range:
+        cid = e.conversation_id
+        c_msgs = sorted(
+            [m for m in msgs_in_range if m.conversation_id == cid and m.role == "user"],
+            key=lambda m: _naive_utc(m.created_at),
+        )
+        if c_msgs:
+            last_q = (c_msgs[-1].content or "").strip()[:120]
+            if last_q:
+                top_unanswered.append({"question": last_q, "reason": e.reason or ""})
+    seen: set[str] = set()
+    top_unanswered_dedup = []
+    for u in top_unanswered:
+        key = u["question"][:60]
+        if key not in seen:
+            seen.add(key)
+            top_unanswered_dedup.append(u)
+    top_unanswered_questions = top_unanswered_dedup[:10]
+
     # --- Escalation priority distribution ---
     priority_counts: dict[str, int] = defaultdict(int)
     for e in escs_in_range:
@@ -245,6 +278,9 @@ def get_analytics_overview(
             "returning_visitors": returning_visitors,
             "escalation_count": len(escs_in_range),
             "escalation_rate_pct": round(escalation_rate, 2),
+            "deflection_rate_pct": round(deflection_rate_pct, 2),
+            "leads_captured": leads_captured,
+            "cost_estimate_hours_saved": cost_estimate_hours_saved,
             "escalations_open": len(escs_open),
             "escalations_closed": len(escs_closed),
             "escalations_claimed": len(escs_claimed),
@@ -258,6 +294,7 @@ def get_analytics_overview(
         "time_series": time_series,
         "hourly_distribution": hourly_dist,
         "escalation_reasons": escalation_reasons,
+        "top_unanswered_questions": top_unanswered_questions,
         "escalation_priority": escalation_priority,
         "top_cited_sources": top_sources,
         "messages_per_conversation_dist": messages_per_conv_dist,

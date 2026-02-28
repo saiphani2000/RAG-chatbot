@@ -19,10 +19,17 @@ settings = get_settings()
 
 
 def _extract_readable_text(html: str, url: str) -> tuple[str, str]:
-    """Extract readable text and title from HTML."""
+    """Extract readable text and title from HTML. Removes nav, footer, script, style, cookie banners."""
     soup = BeautifulSoup(html, "html.parser")
     for tag in soup(["script", "style", "nav", "footer", "header"]):
         tag.decompose()
+    # Cookie / consent banners (common class and id patterns)
+    for selector in [
+        "[id*='cookie']", "[class*='cookie']", "[id*='consent']", "[class*='consent']",
+        "[id*='banner']", "[class*='banner']", "[id*='gdpr']", "[class*='gdpr']",
+    ]:
+        for el in soup.select(selector):
+            el.decompose()
     title = ""
     title_tag = soup.find("title")
     if title_tag:
@@ -33,6 +40,19 @@ def _extract_readable_text(html: str, url: str) -> tuple[str, str]:
             title = h1.get_text(strip=True)
     body = soup.find("body") or soup
     text = body.get_text(separator="\n\n", strip=True)
+    # Drop repeated blocks (same line many times)
+    lines = text.split("\n")
+    seen: dict[str, int] = {}
+    deduped = []
+    for line in lines:
+        key = line.strip()[:80] if line.strip() else ""
+        if key and len(key) > 20:
+            seen[key] = seen.get(key, 0) + 1
+            if seen[key] <= 2:
+                deduped.append(line)
+        else:
+            deduped.append(line)
+    text = "\n".join(deduped)
     return title or url, text
 
 

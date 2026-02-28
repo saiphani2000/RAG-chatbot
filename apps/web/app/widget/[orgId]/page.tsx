@@ -231,15 +231,18 @@ function ChatPanel({
                             Sources
                           </span>
                           {m.citations.map((c, j) => (
-                            <a
-                              key={j}
-                              href={c.url}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="block text-[13px] text-[#0084ff] hover:underline"
-                            >
-                              {c.source_title}
-                            </a>
+                            <div key={j} className="text-[13px]">
+                              {c.quote && <p className="text-[#65676b] italic mb-0.5">&quot;{c.quote}&quot;</p>}
+                              <a
+                                href={c.url || "#"}
+                                target="_blank"
+                                rel="noreferrer"
+                                className="text-[#0084ff] hover:underline font-medium"
+                              >
+                                {c.url ? "Open source" : c.source_title}
+                              </a>
+                              {!c.url && c.source_title && <span className="text-[#65676b] ml-1">— {c.source_title}</span>}
+                            </div>
                           ))}
                         </div>
                       )}

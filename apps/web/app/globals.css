@@ -25,4 +25,9 @@
 body {
   color: var(--foreground);
   background: var(--background);
+  font-family: var(--font-dm-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
 }

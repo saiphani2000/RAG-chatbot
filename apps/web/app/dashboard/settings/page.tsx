@@ -10,6 +10,9 @@ export default function SettingsPage() {
   const [slackWebhook, setSlackWebhook] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [webhookUrl, setWebhookUrl] = useState("");
+  const [answerMode, setAnswerMode] = useState<"strict" | "flexible">("flexible");
+  const [allowedOrigins, setAllowedOrigins] = useState("");
+  const [retentionDays, setRetentionDays] = useState("");
 
   useEffect(() => {
     if (!orgId) return;
@@ -24,12 +27,17 @@ export default function SettingsPage() {
         const smtp = list.find((i) => i.type === "smtp");
         const slack = list.find((i) => i.type === "slack");
         const webhook = list.find((i) => i.type === "webhook");
+        const orgSettings = list.find((i) => i.type === "org_settings");
         const email = (owner?.config?.email as string) || (smtp?.config?.to_email as string) || "";
         const webh = (slack?.config?.webhook_url as string) || "";
         const whUrl = (webhook?.config?.url as string) || "";
+        const origins = (orgSettings?.config?.allowed_origins as string[]) || [];
         setOwnerEmail(email || "");
         setSlackWebhook(webh || "");
         setWebhookUrl(whUrl || "");
+        setAnswerMode(((orgSettings?.config?.answer_mode as string) || "flexible") as "strict" | "flexible");
+        setAllowedOrigins(Array.isArray(origins) ? origins.join(", ") : "");
+        setRetentionDays(String(orgSettings?.config?.conversation_retention_days ?? ""));
       })
       .catch(console.error);
   }, [orgId]);
@@ -63,6 +71,20 @@ export default function SettingsPage() {
     api("/organizations/integrations", {
       method: "POST",
       body: JSON.stringify({ org_id: orgId, type: "webhook", config: { url: webhookUrl.trim() } }),
+    }).then(() => {}).catch(console.error);
+  };
+
+  const saveOrgSettings = () => {
+    if (!orgId) return;
+    const origins = allowedOrigins.split(",").map((o) => o.trim()).filter(Boolean);
+    const retention = retentionDays.trim() ? parseInt(retentionDays, 10) : 0;
+    api("/organizations/integrations", {
+      method: "POST",
+      body: JSON.stringify({
+        org_id: orgId,
+        type: "org_settings",
+        config: { answer_mode: answerMode, allowed_origins: origins, conversation_retention_days: isNaN(retention) ? 0 : retention },
+      }),
     }).then(() => {}).catch(console.error);
   };
 
@@ -107,6 +129,39 @@ export default function SettingsPage() {
             />
             <button onClick={saveWebhook} className="px-4 py-2 rounded bg-violet-600">Save</button>
           </div>
+        </div>
+        <div>
+          <label className="block text-sm text-zinc-400 mb-2">Answer mode</label>
+          <p className="text-zinc-500 text-xs mb-2">Strict: only answer when a source is cited; otherwise escalate. Flexible: allow general help but label answers without citations.</p>
+          <div className="flex gap-4 mb-2">
+            <label className="flex items-center gap-2">
+              <input type="radio" checked={answerMode === "flexible"} onChange={() => setAnswerMode("flexible")} className="rounded" />
+              Flexible
+            </label>
+            <label className="flex items-center gap-2">
+              <input type="radio" checked={answerMode === "strict"} onChange={() => setAnswerMode("strict")} className="rounded" />
+              Strict
+            </label>
+          </div>
+          <label className="block text-sm text-zinc-400 mt-3 mb-1">Allowed domains (widget)</label>
+          <p className="text-zinc-500 text-xs mb-2">Comma-separated origins (e.g. https://yourdomain.com). Leave empty to allow all.</p>
+          <input
+            value={allowedOrigins}
+            onChange={(e) => setAllowedOrigins(e.target.value)}
+            placeholder="https://yourdomain.com"
+            className="w-full px-4 py-2 rounded bg-zinc-800 border border-zinc-700 mb-2"
+          />
+          <label className="block text-sm text-zinc-400 mb-1">Conversation retention (days)</label>
+          <p className="text-zinc-500 text-xs mb-2">Delete conversations older than N days. 0 = keep forever.</p>
+          <input
+            type="number"
+            min={0}
+            value={retentionDays}
+            onChange={(e) => setRetentionDays(e.target.value)}
+            placeholder="0"
+            className="w-full px-4 py-2 rounded bg-zinc-800 border border-zinc-700 mb-2"
+          />
+          <button onClick={saveOrgSettings} className="px-4 py-2 rounded bg-violet-600">Save</button>
         </div>
         <div>
           <label className="block text-sm text-zinc-400 mb-2">Owner email (for escalation notifications)</label>

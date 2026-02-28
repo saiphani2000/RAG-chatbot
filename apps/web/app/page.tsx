@@ -1,39 +1,304 @@
+"use client";
+
 import Link from "next/link";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
+import {
+  MessageCircle,
+  BookOpen,
+  Zap,
+  BarChart3,
+  Shield,
+  Users,
+  ArrowRight,
+  Sparkles,
+  CheckCircle2,
+} from "lucide-react";
+
+function Nav() {
+  return (
+    <header className="fixed top-0 left-0 right-0 z-50 border-b border-white/5 bg-[#0a0a0f]/80 backdrop-blur-xl">
+      <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-6">
+        <Link href="/" className="flex items-center gap-2">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-600">
+            <MessageCircle className="h-5 w-5 text-white" />
+          </div>
+          <span className="font-heading text-xl font-bold tracking-tight text-white">
+            SupportCopilot
+          </span>
+        </Link>
+        <nav className="hidden items-center gap-8 md:flex">
+          <a href="#features" className="text-sm font-medium text-zinc-400 transition hover:text-white">
+            Features
+          </a>
+          <a href="#how-it-works" className="text-sm font-medium text-zinc-400 transition hover:text-white">
+            How it works
+          </a>
+          <a href="#why" className="text-sm font-medium text-zinc-400 transition hover:text-white">
+            Why us
+          </a>
+        </nav>
+        <div className="flex items-center gap-3">
+          <SignedOut>
+            <Link
+              href="/sign-in"
+              className="rounded-lg px-4 py-2 text-sm font-medium text-zinc-300 transition hover:text-white"
+            >
+              Sign In
+            </Link>
+            <Link
+              href="/sign-up"
+              className="rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-500/25 transition hover:shadow-violet-500/40"
+            >
+              Sign Up
+            </Link>
+          </SignedOut>
+          <SignedIn>
+            <Link
+              href="/dashboard"
+              className="rounded-lg bg-gradient-to-r from-violet-600 to-fuchsia-600 px-5 py-2.5 text-sm font-semibold text-white shadow-lg shadow-violet-500/25 transition hover:shadow-violet-500/40"
+            >
+              Dashboard
+            </Link>
+          </SignedIn>
+        </div>
+      </div>
+    </header>
+  );
+}
 
 export default function Home() {
   return (
-    <div className="min-h-screen flex flex-col items-center justify-center p-8">
-      <h1 className="text-4xl font-bold bg-gradient-to-r from-violet-400 to-purple-600 bg-clip-text text-transparent mb-4">
-        SupportCopilot
-      </h1>
-      <p className="text-zinc-400 mb-8 text-center max-w-md">
-        AI-powered support chatbot with RAG, citations, and escalation handling.
-      </p>
-      <SignedOut>
-        <div className="flex gap-4">
-          <Link
-            href="/sign-in"
-            className="px-6 py-3 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-medium transition"
-          >
-            Sign In
-          </Link>
-          <Link
-            href="/sign-up"
-            className="px-6 py-3 rounded-lg border border-zinc-600 hover:border-violet-500 text-zinc-300 hover:text-white font-medium transition"
-          >
-            Sign Up
-          </Link>
+    <div className="min-h-screen bg-[#0a0a0f] text-zinc-100">
+      <Nav />
+
+      {/* Hero */}
+      <section className="relative overflow-hidden pt-28 pb-24 md:pt-36 md:pb-32">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_60%_at_50%_-20%,rgba(139,92,246,0.25),transparent)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_80%_50%,rgba(217,70,239,0.12),transparent)]" />
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_50%_40%_at_20%_80%,rgba(59,130,246,0.1),transparent)]" />
+        <div className="relative mx-auto max-w-5xl px-6 text-center">
+          <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-violet-500/30 bg-violet-500/10 px-4 py-1.5 text-sm font-medium text-violet-300">
+            <Sparkles className="h-4 w-4" />
+            AI that actually knows your content
+          </div>
+          <h1 className="font-heading text-4xl font-bold leading-[1.1] tracking-tight text-white md:text-6xl lg:text-7xl">
+            Support that scales.
+            <br />
+            <span className="bg-gradient-to-r from-violet-400 via-fuchsia-400 to-blue-400 bg-clip-text text-transparent">
+              Without the guesswork.
+            </span>
+          </h1>
+          <p className="mx-auto mt-8 max-w-2xl text-lg text-zinc-400 md:text-xl">
+            Put an AI assistant on your site in minutes. It answers from your docs, website, and FAQs—cites every source—and hands off to a human when needed. One embed. Full control.
+          </p>
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+            <SignedOut>
+              <Link
+                href="/sign-up"
+                className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-8 py-4 text-base font-semibold text-white shadow-xl shadow-violet-500/30 transition hover:shadow-violet-500/40"
+              >
+                Get started free
+                <ArrowRight className="h-5 w-5 transition group-hover:translate-x-0.5" />
+              </Link>
+              <Link
+                href="/sign-in"
+                className="rounded-xl border border-zinc-600 bg-zinc-900/50 px-8 py-4 text-base font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+              >
+                Sign In
+              </Link>
+            </SignedOut>
+            <SignedIn>
+              <Link
+                href="/dashboard"
+                className="group inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-8 py-4 text-base font-semibold text-white shadow-xl shadow-violet-500/30 transition hover:shadow-violet-500/40"
+              >
+                Open Dashboard
+                <ArrowRight className="h-5 w-5 transition group-hover:translate-x-0.5" />
+              </Link>
+            </SignedIn>
+          </div>
         </div>
-      </SignedOut>
-      <SignedIn>
-        <Link
-          href="/dashboard"
-          className="px-6 py-3 rounded-lg bg-violet-600 hover:bg-violet-500 text-white font-medium transition"
-        >
-          Go to Dashboard
-        </Link>
-      </SignedIn>
+      </section>
+
+      {/* Social proof / one-liner */}
+      <section className="border-y border-white/5 bg-white/[0.02] py-8">
+        <div className="mx-auto max-w-4xl px-6 text-center">
+          <p className="font-heading text-lg font-semibold text-zinc-300 md:text-xl">
+            Your content. Your answers. Citations for every reply. Human handoff in one click.
+          </p>
+        </div>
+      </section>
+
+      {/* Features */}
+      <section id="features" className="scroll-mt-24 py-24 md:py-32">
+        <div className="mx-auto max-w-6xl px-6">
+          <h2 className="font-heading text-3xl font-bold tracking-tight text-white md:text-4xl">
+            Everything you need to support customers 24/7
+          </h2>
+          <p className="mt-4 max-w-2xl text-lg text-zinc-400">
+            Train the AI on your knowledge base. Embed the widget. Escalate when it can’t help. Reply from your dashboard.
+          </p>
+          <div className="mt-16 grid gap-8 sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              {
+                icon: BookOpen,
+                title: "Knowledge base",
+                desc: "Add documents, crawl your website, or paste FAQ pairs. The AI answers only from what you provide—no hallucination.",
+              },
+              {
+                icon: MessageCircle,
+                title: "Embeddable widget",
+                desc: "One snippet on your site. Floating button or inline panel. Works on any stack—HTML, React, WordPress.",
+              },
+              {
+                icon: Users,
+                title: "Human handoff",
+                desc: "“Talk to a human” triggers Slack and email alerts. You reply in the same thread; the visitor sees it live.",
+              },
+              {
+                icon: Zap,
+                title: "Citations & confidence",
+                desc: "Every answer links to the source. Low-confidence replies prompt for human connection instead of guessing.",
+              },
+              {
+                icon: BarChart3,
+                title: "Analytics that matter",
+                desc: "Deflection rate, top unanswered questions, leads captured, and estimated hours saved—so you can prove ROI.",
+              },
+              {
+                icon: Shield,
+                title: "Enterprise-ready",
+                desc: "Strict or flexible answer modes, domain allowlist, PII redaction, and configurable data retention.",
+              },
+            ].map((f) => (
+              <div
+                key={f.title}
+                className="group rounded-2xl border border-white/10 bg-white/[0.02] p-8 transition hover:border-violet-500/30 hover:bg-white/[0.04]"
+              >
+                <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-gradient-to-br from-violet-500/20 to-fuchsia-500/20 text-violet-400 transition group-hover:from-violet-500/30 group-hover:to-fuchsia-500/30">
+                  <f.icon className="h-6 w-6" />
+                </div>
+                <h3 className="mt-5 font-heading text-xl font-semibold text-white">{f.title}</h3>
+                <p className="mt-3 text-zinc-400">{f.desc}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section id="how-it-works" className="scroll-mt-24 border-t border-white/5 bg-[#0d0d12] py-24 md:py-32">
+        <div className="mx-auto max-w-6xl px-6">
+          <h2 className="font-heading text-3xl font-bold tracking-tight text-white md:text-4xl">
+            How it works
+          </h2>
+          <p className="mt-4 max-w-xl text-lg text-zinc-400">
+            Three steps from signup to a live assistant on your site.
+          </p>
+          <div className="mt-16 grid gap-12 md:grid-cols-3">
+            {[
+              { step: "01", title: "Add your content", detail: "Upload docs, add a website URL to crawl, or create FAQ items. We chunk and index everything for fast retrieval." },
+              { step: "02", title: "Embed the widget", detail: "Copy one snippet from Settings and paste it before </body> on your site. The chat appears as a floating button or inline panel." },
+              { step: "03", title: "Handle escalations", detail: "When someone asks for a human, you get Slack/email and can reply directly in the conversation from your dashboard." },
+            ].map((s) => (
+              <div key={s.step} className="relative">
+                <span className="font-heading text-6xl font-bold text-white/5">{s.step}</span>
+                <h3 className="mt-2 font-heading text-xl font-semibold text-white">{s.title}</h3>
+                <p className="mt-3 text-zinc-400">{s.detail}</p>
+                {s.step !== "03" && (
+                  <div className="absolute -right-6 top-8 hidden text-zinc-600 md:block">
+                    <ArrowRight className="h-8 w-8" />
+                  </div>
+                )}
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
+      {/* Why us */}
+      <section id="why" className="scroll-mt-24 py-24 md:py-32">
+        <div className="mx-auto max-w-6xl px-6">
+          <h2 className="font-heading text-3xl font-bold tracking-tight text-white md:text-4xl">
+            Built for teams that care about accuracy
+          </h2>
+          <p className="mt-4 max-w-xl text-lg text-zinc-400">
+            RAG, citations, confidence gating, and human handoff so your brand stays trustworthy.
+          </p>
+          <ul className="mt-12 space-y-6 md:columns-2 md:gap-x-16">
+            {[
+              "Answers only from your knowledge base—no generic AI guesses",
+              "Every reply cites the source; visitors can open the doc or page",
+              "Low-confidence answers trigger “Want me to connect you to a human?”",
+              "Strict mode: answer only when a source is cited, else escalate",
+              "Intent-based escalation for refunds, legal, complaints, “speak to agent”",
+              "Slack, email, and webhooks so you never miss an escalation",
+              "Analytics: deflection rate, top unanswered questions, hours saved",
+              "Domain allowlist, PII redaction, and data retention controls",
+            ].map((item) => (
+              <li key={item} className="flex items-start gap-3">
+                <CheckCircle2 className="mt-0.5 h-5 w-5 shrink-0 text-emerald-500" />
+                <span className="text-zinc-300">{item}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      </section>
+
+      {/* CTA */}
+      <section className="border-t border-white/5 bg-gradient-to-b from-violet-950/30 to-transparent py-24 md:py-32">
+        <div className="mx-auto max-w-3xl px-6 text-center">
+          <h2 className="font-heading text-3xl font-bold tracking-tight text-white md:text-4xl">
+            Ready to scale support without scaling headcount?
+          </h2>
+          <p className="mt-6 text-lg text-zinc-400">
+            Sign up, add your content, and embed the widget. No credit card required.
+          </p>
+          <div className="mt-10 flex flex-wrap items-center justify-center gap-4">
+            <SignedOut>
+              <Link
+                href="/sign-up"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-8 py-4 text-base font-semibold text-white shadow-xl shadow-violet-500/30 transition hover:shadow-violet-500/40"
+              >
+                Create account
+                <ArrowRight className="h-5 w-5" />
+              </Link>
+              <Link
+                href="/sign-in"
+                className="rounded-xl border border-zinc-600 px-8 py-4 text-base font-medium text-zinc-300 transition hover:border-zinc-500 hover:text-white"
+              >
+                Sign In
+              </Link>
+            </SignedOut>
+            <SignedIn>
+              <Link
+                href="/dashboard"
+                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-8 py-4 text-base font-semibold text-white shadow-xl shadow-violet-500/30 transition hover:shadow-violet-500/40"
+              >
+                Go to Dashboard
+                <ArrowRight className="h-5 w-5" />
+              </Link>
+            </SignedIn>
+          </div>
+        </div>
+      </section>
+
+      {/* Footer */}
+      <footer className="border-t border-white/5 py-12">
+        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-6 px-6 md:flex-row">
+          <div className="flex items-center gap-2">
+            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-violet-500 to-fuchsia-600">
+              <MessageCircle className="h-4 w-4 text-white" />
+            </div>
+            <span className="font-heading font-semibold text-white">SupportCopilot</span>
+          </div>
+          <div className="flex gap-8 text-sm text-zinc-500">
+            <a href="#features" className="transition hover:text-zinc-300">Features</a>
+            <a href="#how-it-works" className="transition hover:text-zinc-300">How it works</a>
+            <Link href="/dashboard" className="transition hover:text-zinc-300">Dashboard</Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

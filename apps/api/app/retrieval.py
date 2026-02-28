@@ -13,6 +13,10 @@ logger = logging.getLogger(__name__)
 # If all results are above this, we still return the top ones so the model has context.
 DISTANCE_THRESHOLD = 2.0
 
+# When best retrieval distance is above this, we show confidence-gated message ("I might be missing that...").
+# L2 distance: lower = more similar. 1.2 = fairly dissimilar.
+LOW_CONFIDENCE_DISTANCE = 1.2
+
 
 def retrieve_chunks(
     session: Session,
@@ -61,6 +65,7 @@ def retrieve_chunks(
         if chunk_id in chunk_doc_lookup:
             chunk, doc = chunk_doc_lookup[chunk_id]
             meta = chroma_chunk.get("metadata", {}) or chunk.chunk_metadata or {}
+            dist = chroma_chunk.get("distance")
             results.append({
                 "chunk_id": chunk.id,
                 "content": chroma_chunk["content"],
@@ -68,6 +73,7 @@ def retrieve_chunks(
                 "chunk_index": chunk.chunk_index,
                 "source_title": doc.title or "Untitled",
                 "url": meta.get("url") or doc.url,
+                "distance": dist,
             })
 
     return results

@@ -1,11 +1,15 @@
 """Database connection and session management."""
 
+from datetime import datetime, timedelta
+
 from sqlalchemy import text
-from sqlmodel import Session, create_engine, SQLModel
+from sqlmodel import Session, create_engine, SQLModel, select
+
 from config import get_settings
 
 # Import all models to register them with SQLModel.metadata
 from app import models  # noqa: F401
+from app.models import Conversation, Message, Escalation, Integration
 
 settings = get_settings()
 
@@ -33,3 +37,39 @@ def init_db():
             conn.commit()
     except Exception:
         pass  # Columns may already exist; safe to ignore
+    run_data_retention()
+
+
+def run_data_retention():
+    """Delete conversations older than org's conversation_retention_days (run on startup)."""
+    try:
+        with Session(engine) as session:
+            integrations = list(
+                session.exec(select(Integration).where(Integration.type == "org_settings"))
+            )
+            for i in integrations:
+                config = i.config or {}
+                days = int(config.get("conversation_retention_days") or 0)
+                if days <= 0:
+                    continue
+                cutoff = datetime.utcnow() - timedelta(days=days)
+                old_convs = list(
+                    session.exec(
+                        select(Conversation).where(
+                            Conversation.org_id == i.org_id,
+                            Conversation.created_at < cutoff,
+                        )
+                    )
+                )
+                conv_ids = [c.id for c in old_convs]
+                if not conv_ids:
+                    continue
+                for msg in session.exec(select(Message).where(Message.conversation_id.in_(conv_ids))):
+                    session.delete(msg)
+                for esc in session.exec(select(Escalation).where(Escalation.conversation_id.in_(conv_ids))):
+                    session.delete(esc)
+                for c in old_convs:
+                    session.delete(c)
+            session.commit()
+    except Exception:
+        pass

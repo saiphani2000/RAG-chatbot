@@ -30,6 +30,9 @@ type Kpis = {
   returning_visitors: number;
   escalation_count: number;
   escalation_rate_pct: number;
+  deflection_rate_pct?: number;
+  leads_captured?: number;
+  cost_estimate_hours_saved?: number;
   escalations_open: number;
   escalations_closed: number;
   escalations_claimed: number;
@@ -54,6 +57,7 @@ type Analytics = {
   time_series: TimeSeries;
   hourly_distribution: Hourly;
   escalation_reasons: ReasonItem;
+  top_unanswered_questions?: { question: string; reason: string }[];
   escalation_priority: PriorityItem;
   top_cited_sources: SourceItem;
   messages_per_conversation_dist: BucketItem;
@@ -90,7 +94,7 @@ export default function AnalyticsPage() {
   if (error) return <div className="text-amber-400">Error: {error}</div>;
   if (!data) return null;
 
-  const { kpis, time_series, hourly_distribution, escalation_reasons, escalation_priority, top_cited_sources, messages_per_conversation_dist } = data;
+  const { kpis, time_series, hourly_distribution, escalation_reasons, escalation_priority, top_cited_sources, top_unanswered_questions, messages_per_conversation_dist } = data;
 
   return (
     <div className="space-y-8">
@@ -120,6 +124,9 @@ export default function AnalyticsPage() {
           <KpiCard label="Unique Visitors" value={kpis.unique_visitors} />
           <KpiCard label="New / Returning" value={`${kpis.new_visitors} / ${kpis.returning_visitors}`} />
           <KpiCard label="Escalations" value={kpis.escalation_count} sub={`${kpis.escalation_rate_pct}% rate`} />
+          {kpis.deflection_rate_pct != null && <KpiCard label="Deflection rate" value={`${kpis.deflection_rate_pct}%`} sub="Resolved without human" />}
+          {kpis.leads_captured != null && <KpiCard label="Leads captured" value={kpis.leads_captured} />}
+          {kpis.cost_estimate_hours_saved != null && <KpiCard label="Est. hours saved" value={kpis.cost_estimate_hours_saved} sub="Based on deflected chats" />}
           <KpiCard label="Open / Closed" value={`${kpis.escalations_open} / ${kpis.escalations_closed}`} />
           <KpiCard label="Avg msgs/conv" value={kpis.avg_messages_per_conversation} decimals={1} />
           <KpiCard label="Avg first response" value={formatSeconds(kpis.avg_first_response_time_sec)} />
@@ -235,6 +242,32 @@ export default function AnalyticsPage() {
           </div>
         </section>
       </div>
+
+      {/* Top unanswered questions */}
+      {top_unanswered_questions && top_unanswered_questions.length > 0 && (
+        <section>
+          <h2 className="text-lg font-semibold mb-4 text-zinc-300">Top Unanswered Questions</h2>
+          <p className="text-zinc-500 text-sm mb-4">Questions that led to escalation — consider adding these to your knowledge base.</p>
+          <div className="rounded-lg bg-zinc-900 border border-zinc-800 overflow-hidden">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-zinc-400 border-b border-zinc-700">
+                  <th className="p-3">Question</th>
+                  <th className="p-3">Reason</th>
+                </tr>
+              </thead>
+              <tbody>
+                {top_unanswered_questions.map((u, i) => (
+                  <tr key={i} className="border-b border-zinc-800/50">
+                    <td className="p-3 max-w-md">{u.question}</td>
+                    <td className="p-3 text-zinc-500">{u.reason}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
 
       {/* Top cited sources */}
       <section>

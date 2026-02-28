@@ -178,4 +178,5 @@ def chat(
         "citations": citations,
         "should_escalate": should_esc,
         "escalation_reason": esc_reason if should_esc else None,
+        "general_guidance": False,  # Set by router when flexible mode and no citations
     }

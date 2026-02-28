@@ -128,11 +128,13 @@ def get_run_results(run_id: str, org_id: str, session: Session = Depends(get_ses
     if not run or run.org_id != org_id:
         raise HTTPException(status_code=404, detail="Run not found")
     results = list(session.exec(select(EvalResult).where(EvalResult.run_id == run_id)))
+    failing = [r for r in results if (r.groundedness_score < 0.5 or r.keyword_score < 0.5)]
     return {
         "id": run.id,
         "status": run.status,
         "results": [
             {
+                "id": r.id,
                 "question": r.question,
                 "answer": r.answer,
                 "groundedness_score": r.groundedness_score,
@@ -140,4 +142,68 @@ def get_run_results(run_id: str, org_id: str, session: Session = Depends(get_ses
             }
             for r in results
         ],
+        "failing_count": len(failing),
+        "top_failing": [
+            {"id": r.id, "question": r.question, "groundedness_score": r.groundedness_score, "keyword_score": r.keyword_score}
+            for r in sorted(failing, key=lambda x: x.groundedness_score + x.keyword_score)[:10]
+        ],
     }
+
+
+@router.get("/trend")
+def get_evals_trend(org_id: str, dataset_id: str | None = None, session: Session = Depends(get_session_dep)):
+    """Accuracy trend: list runs with avg scores (for charts)."""
+    q = select(EvalRun).where(EvalRun.org_id == org_id)
+    if dataset_id:
+        q = q.where(EvalRun.dataset_id == dataset_id)
+    runs = list(session.exec(q.order_by(EvalRun.created_at.desc()).limit(30)))
+    trend = []
+    for run in reversed(runs):
+        results = list(session.exec(select(EvalResult).where(EvalResult.run_id == run.id)))
+        avg_g = sum(r.groundedness_score for r in results) / len(results) if results else 0
+        avg_k = sum(r.keyword_score for r in results) / len(results) if results else 0
+        trend.append({
+            "run_id": run.id,
+            "created_at": run.created_at.isoformat(),
+            "avg_groundedness": round(avg_g, 3),
+            "avg_keyword_score": round(avg_k, 3),
+            "accuracy_pct": round((avg_g + avg_k) / 2 * 100, 1),
+        })
+    return {"trend": trend}
+
+
+class AddToFaqRequest(BaseModel):
+    org_id: str
+    run_id: str
+    result_id: str  # EvalResult id
+    target_source_id: Optional[str] = None  # FAQ source to add to; if None, create new
+
+
+@router.post("/add-to-faq")
+def add_failing_question_to_faq(req: AddToFaqRequest, session: Session = Depends(get_session_dep)):
+    """Create or update FAQ from a failed eval question (fix suggestion workflow)."""
+    from app.models import Source
+    result = session.get(EvalResult, req.result_id)
+    if not result:
+        raise HTTPException(status_code=404, detail="Eval result not found")
+    run = session.get(EvalRun, result.run_id)
+    if not run or run.org_id != req.org_id:
+        raise HTTPException(status_code=404, detail="Run not found")
+    source = None
+    if req.target_source_id:
+        source = session.get(Source, req.target_source_id)
+        if not source or source.org_id != req.org_id or source.type != "faq":
+            raise HTTPException(status_code=404, detail="FAQ source not found")
+    if not source:
+        source = Source(org_id=req.org_id, type="faq", name="FAQ (from evals)", config={"items": []})
+        session.add(source)
+        session.commit()
+        session.refresh(source)
+    config = source.config or {}
+    items = list(config.get("items") or [])
+    items.append({"question": result.question, "answer": "(Add your answer here)", "expected_keywords": result.expected_keywords or []})
+    config["items"] = items
+    source.config = config
+    session.add(source)
+    session.commit()
+    return {"source_id": source.id, "added_question": result.question[:100]}
