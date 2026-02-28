@@ -7,6 +7,7 @@ from typing import Optional
 
 from app.database import get_session
 from app.models import EvalDataset, EvalRun, EvalResult
+from app.plan_limits import has_active_subscription
 from app.retrieval import retrieve_chunks
 from app.chat import chat as chat_logic
 
@@ -54,6 +55,8 @@ def _score_keywords(answer: str, expected: list) -> float:
 
 @router.post("/datasets")
 def create_dataset(req: CreateDatasetRequest, session: Session = Depends(get_session_dep)):
+    if not has_active_subscription(session, req.org_id):
+        raise HTTPException(status_code=403, detail="Subscribe to Starter or start Pro trial to use evals.")
     ds = EvalDataset(org_id=req.org_id, name=req.name, items=req.items)
     session.add(ds)
     session.commit()
@@ -63,12 +66,16 @@ def create_dataset(req: CreateDatasetRequest, session: Session = Depends(get_ses
 
 @router.get("/datasets")
 def list_datasets(org_id: str, session: Session = Depends(get_session_dep)):
+    if not has_active_subscription(session, org_id):
+        raise HTTPException(status_code=403, detail="Subscribe to Starter or start Pro trial to use evals.")
     datasets = list(session.exec(select(EvalDataset).where(EvalDataset.org_id == org_id)))
     return [{"id": d.id, "name": d.name, "items_count": len(d.items)} for d in datasets]
 
 
 @router.post("/run")
 def run_evals(req: RunEvalsRequest, session: Session = Depends(get_session_dep)):
+    if not has_active_subscription(session, req.org_id):
+        raise HTTPException(status_code=403, detail="Subscribe to Starter or start Pro trial to use evals.")
     ds = session.get(EvalDataset, req.dataset_id)
     if not ds or ds.org_id != req.org_id:
         raise HTTPException(status_code=404, detail="Dataset not found")
@@ -124,6 +131,8 @@ def run_evals(req: RunEvalsRequest, session: Session = Depends(get_session_dep))
 
 @router.get("/runs/{run_id}")
 def get_run_results(run_id: str, org_id: str, session: Session = Depends(get_session_dep)):
+    if not has_active_subscription(session, org_id):
+        raise HTTPException(status_code=403, detail="Subscribe to Starter or start Pro trial to use evals.")
     run = session.get(EvalRun, run_id)
     if not run or run.org_id != org_id:
         raise HTTPException(status_code=404, detail="Run not found")
@@ -153,6 +162,8 @@ def get_run_results(run_id: str, org_id: str, session: Session = Depends(get_ses
 @router.get("/trend")
 def get_evals_trend(org_id: str, dataset_id: str | None = None, session: Session = Depends(get_session_dep)):
     """Accuracy trend: list runs with avg scores (for charts)."""
+    if not has_active_subscription(session, org_id):
+        raise HTTPException(status_code=403, detail="Subscribe to Starter or start Pro trial to use evals.")
     q = select(EvalRun).where(EvalRun.org_id == org_id)
     if dataset_id:
         q = q.where(EvalRun.dataset_id == dataset_id)
@@ -183,6 +194,11 @@ class AddToFaqRequest(BaseModel):
 def add_failing_question_to_faq(req: AddToFaqRequest, session: Session = Depends(get_session_dep)):
     """Create or update FAQ from a failed eval question (fix suggestion workflow)."""
     from app.models import Source
+    from app.plan_limits import check_sources_limit
+
+    if not has_active_subscription(session, req.org_id):
+        raise HTTPException(status_code=403, detail="Subscribe to Starter or start Pro trial to use evals.")
+    check_sources_limit(session, req.org_id)  # Enforce source limit before creating new FAQ
     result = session.get(EvalResult, req.result_id)
     if not result:
         raise HTTPException(status_code=404, detail="Eval result not found")

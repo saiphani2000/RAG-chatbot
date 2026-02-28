@@ -7,6 +7,7 @@ from sqlmodel import Session, select
 
 from app.database import get_session
 from app.models import Source, Conversation, Escalation
+from app.plan_limits import has_active_subscription
 
 router = APIRouter(prefix="/dashboard", tags=["dashboard"])
 
@@ -23,6 +24,12 @@ def _naive_utc(dt: datetime) -> datetime:
 
 @router.get("/overview")
 def get_overview(org_id: str, session: Session = Depends(get_session_dep)):
+    if not has_active_subscription(session, org_id):
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=403,
+            detail="Subscribe to Starter or start Pro trial to view dashboard.",
+        )
     sources = list(session.exec(select(Source).where(Source.org_id == org_id)))
     convs = list(session.exec(select(Conversation).where(Conversation.org_id == org_id)))
     escs = list(session.exec(select(Escalation).where(Escalation.org_id == org_id)))

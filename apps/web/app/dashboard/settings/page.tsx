@@ -13,6 +13,17 @@ export default function SettingsPage() {
   const [answerMode, setAnswerMode] = useState<"strict" | "flexible">("flexible");
   const [allowedOrigins, setAllowedOrigins] = useState("");
   const [retentionDays, setRetentionDays] = useState("");
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  const onSaveError = (e: unknown) => {
+    const msg = e instanceof Error ? e.message : "Failed to save";
+    try {
+      const j = JSON.parse(msg);
+      setSaveError(typeof j?.detail === "string" ? j.detail : msg);
+    } catch {
+      setSaveError(msg);
+    }
+  };
 
   useEffect(() => {
     if (!orgId) return;
@@ -44,38 +55,43 @@ export default function SettingsPage() {
 
   const saveOrg = () => {
     if (!orgId) return;
+    setSaveError(null);
     api(`/organizations/${orgId}`, {
       method: "PATCH",
       body: JSON.stringify({ name: orgName }),
-    }).then(() => {}).catch(console.error);
+    }).then(() => setSaveError(null)).catch(onSaveError);
   };
 
   const saveSlack = () => {
     if (!orgId || !slackWebhook.trim()) return;
+    setSaveError(null);
     api("/organizations/integrations", {
       method: "POST",
       body: JSON.stringify({ org_id: orgId, type: "slack", config: { webhook_url: slackWebhook } }),
-    }).then(() => {}).catch(console.error);
+    }).then(() => setSaveError(null)).catch(onSaveError);
   };
 
   const saveOwnerEmail = () => {
     if (!orgId) return;
+    setSaveError(null);
     api("/organizations/integrations", {
       method: "POST",
       body: JSON.stringify({ org_id: orgId, type: "owner_notification", config: { email: ownerEmail.trim() } }),
-    }).then(() => {}).catch(console.error);
+    }).then(() => setSaveError(null)).catch(onSaveError);
   };
 
   const saveWebhook = () => {
     if (!orgId) return;
+    setSaveError(null);
     api("/organizations/integrations", {
       method: "POST",
       body: JSON.stringify({ org_id: orgId, type: "webhook", config: { url: webhookUrl.trim() } }),
-    }).then(() => {}).catch(console.error);
+    }).then(() => setSaveError(null)).catch(onSaveError);
   };
 
   const saveOrgSettings = () => {
     if (!orgId) return;
+    setSaveError(null);
     const origins = allowedOrigins.split(",").map((o) => o.trim()).filter(Boolean);
     const retention = retentionDays.trim() ? parseInt(retentionDays, 10) : 0;
     api("/organizations/integrations", {
@@ -85,7 +101,7 @@ export default function SettingsPage() {
         type: "org_settings",
         config: { answer_mode: answerMode, allowed_origins: origins, conversation_retention_days: isNaN(retention) ? 0 : retention },
       }),
-    }).then(() => {}).catch(console.error);
+    }).then(() => setSaveError(null)).catch(onSaveError);
   };
 
   if (!orgId) return <div>Loading...</div>;
@@ -93,6 +109,11 @@ export default function SettingsPage() {
   return (
     <div>
       <h1 className="text-2xl font-bold mb-6">Settings</h1>
+      {saveError && (
+        <div className="mb-6 p-4 rounded-lg bg-red-950/50 border border-red-800 text-red-200 text-sm">
+          {saveError}
+        </div>
+      )}
       <div className="space-y-6 max-w-xl">
         <div>
           <label className="block text-sm text-zinc-400 mb-2">Organization name</label>

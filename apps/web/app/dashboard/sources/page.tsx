@@ -222,6 +222,7 @@ export default function SourcesPage() {
   const [dragOver, setDragOver] = useState(false);
   const [selectedFiles, setSelectedFiles] = useState<File[]>([]);
   const [uploadProgress, setUploadProgress] = useState<Record<string, "pending" | "uploading" | "done" | "error">>({});
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const load = (showLoader = false) => {
@@ -279,7 +280,7 @@ export default function SourcesPage() {
     setShowWebsite(false); setShowFAQ(false); setShowFile(false);
     setUrl(""); setName(""); setDepth(2);
     setFaqItems([{ question: "", answer: "" }]);
-    setSelectedFiles([]); setUploadProgress({});
+    setSelectedFiles([]); setUploadProgress({}); setUploadError(null);
   };
 
   const onFileDrop = (e: React.DragEvent) => {
@@ -294,10 +295,12 @@ export default function SourcesPage() {
   const uploadFiles = async () => {
     if (!orgId || selectedFiles.length === 0) return;
     setAdding(true);
+    setUploadError(null);
     const statuses: Record<string, "pending" | "uploading" | "done" | "error"> = {};
     selectedFiles.forEach((f) => { statuses[f.name] = "pending"; });
     setUploadProgress({ ...statuses });
 
+    let lastError: string | null = null;
     for (const file of selectedFiles) {
       setUploadProgress((p) => ({ ...p, [file.name]: "uploading" }));
       try {
@@ -306,18 +309,30 @@ export default function SourcesPage() {
         form.append("name", file.name);
         form.append("file", file);
         const res = await fetch(`${API_URL}/sources/upload`, { method: "POST", body: form });
-        if (!res.ok) throw new Error(await res.text());
+        const text = await res.text();
+        if (!res.ok) {
+          let msg = text;
+          try {
+            const json = JSON.parse(text);
+            if (typeof json?.detail === "string") msg = json.detail;
+          } catch { /* ignore */ }
+          throw new Error(msg);
+        }
         setUploadProgress((p) => ({ ...p, [file.name]: "done" }));
-      } catch {
+      } catch (e) {
+        lastError = e instanceof Error ? e.message : "Upload failed";
         setUploadProgress((p) => ({ ...p, [file.name]: "error" }));
       }
     }
+    if (lastError) setUploadError(lastError);
     setAdding(false);
     load(false);
-    // Auto-close after a short delay if all done
     setTimeout(() => {
-      setShowFile(false); setSelectedFiles([]); setUploadProgress({});
-    }, 1500);
+      setShowFile(false);
+      setSelectedFiles([]);
+      setUploadProgress({});
+      setUploadError(null);
+    }, lastError ? 5000 : 1500);
   };
 
   if (!orgId) return (
@@ -502,6 +517,11 @@ export default function SourcesPage() {
       {/* Upload File panel */}
       {showFile && (
         <div className="rounded-xl bg-zinc-900 border border-orange-800/50 p-6 mb-6">
+          {uploadError && (
+            <div className="mb-4 p-4 rounded-lg bg-red-950/50 border border-red-800 text-red-200 text-sm">
+              {uploadError}
+            </div>
+          )}
           <h3 className="font-semibold text-orange-400 mb-1 flex items-center gap-2">
             <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />

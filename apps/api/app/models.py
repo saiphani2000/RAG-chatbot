@@ -21,8 +21,9 @@ class Organization(SQLModel, table=True):
     id: str = Field(default_factory=uuid7_str, primary_key=True)
     clerk_org_id: Optional[str] = Field(default=None, max_length=255, index=True)
     name: str = Field(max_length=255)
-    plan: str = Field(max_length=50, default="starter")  # starter | pro | business
+    plan: str = Field(max_length=50, default="none")  # none | starter | pro | business
     stripe_customer_id: Optional[str] = Field(default=None, max_length=255)
+    trial_ends_at: Optional[datetime] = Field(default=None)  # Pro trial (no card) expiry
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 

@@ -1,6 +1,7 @@
 """Billing: Stripe Checkout, Customer Portal, and webhooks."""
 
 import logging
+from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Request, Header
 from fastapi.responses import JSONResponse
 from sqlmodel import Session, select
@@ -11,7 +12,7 @@ import stripe
 from config import get_settings
 from app.database import get_session
 from app.models import Organization
-from app.plan_limits import PLAN_PRO, PLAN_STARTER
+from app.plan_limits import PLAN_PRO, PLAN_STARTER, PLAN_NONE
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/billing", tags=["billing"])
@@ -34,6 +35,10 @@ class CreateCheckoutRequest(BaseModel):
 class CreatePortalRequest(BaseModel):
     org_id: str
     return_url: str
+
+
+class StartProTrialRequest(BaseModel):
+    org_id: str
 
 
 def _price_id_to_plan(price_id: str | None) -> str:
@@ -74,7 +79,7 @@ def create_checkout_session(
         )
 
     try:
-        kwargs = {
+        kwargs: dict = {
             "mode": "subscription",
             "line_items": [{"price": price_id, "quantity": 1}],
             "success_url": req.success_url,
@@ -82,6 +87,9 @@ def create_checkout_session(
             "client_reference_id": req.org_id,
             "metadata": {"org_id": req.org_id},
         }
+        # 14-day free trial for Starter
+        if req.plan == "starter" or price_id == settings.stripe_price_starter:
+            kwargs["subscription_data"] = {"trial_period_days": 14}
         if getattr(org, "stripe_customer_id", None):
             kwargs["customer"] = org.stripe_customer_id
         elif req.customer_email:
@@ -96,6 +104,29 @@ def create_checkout_session(
     except stripe.error.StripeError as e:
         logger.exception("Stripe checkout error: %s", e)
         raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/start-pro-trial")
+def start_pro_trial(
+    req: StartProTrialRequest,
+    session: Session = Depends(get_session_dep),
+):
+    """Start 14-day Pro trial (no card). Only for orgs with plan 'none'."""
+    org = session.get(Organization, req.org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    plan = (getattr(org, "plan", "none") or "none").lower()
+    if plan != "none":
+        raise HTTPException(
+            status_code=400,
+            detail="Pro trial is only for new accounts. You already have a plan.",
+        )
+    org.plan = PLAN_PRO
+    org.trial_ends_at = datetime.utcnow() + timedelta(days=14)
+    session.add(org)
+    session.commit()
+    logger.info("Started Pro trial for org %s until %s", req.org_id, org.trial_ends_at)
+    return {"plan": "pro", "trial_ends_at": org.trial_ends_at.isoformat()}
 
 
 @router.post("/create-portal-session")
@@ -166,6 +197,8 @@ async def stripe_webhook(
         org = session_db.get(Organization, org_id)
         if org:
             org.stripe_customer_id = sess.get("customer") or getattr(org, "stripe_customer_id", None)
+            # Clear trial when they checkout (paid subscription)
+            org.trial_ends_at = None
             # Determine plan from subscription price
             sub_id = sess.get("subscription")
             if sub_id:
@@ -186,7 +219,7 @@ async def stripe_webhook(
         sub = event.data.object
         customer_id = sub.get("customer")
         if sub.get("status") not in ("active", "trialing"):
-            plan = PLAN_STARTER
+            plan = PLAN_NONE
         else:
             items = sub.get("items", {}).get("data", [])
             price_id = items[0]["price"]["id"] if items else None
@@ -196,6 +229,7 @@ async def stripe_webhook(
         ))
         for org in orgs:
             org.plan = plan
+            org.trial_ends_at = None  # Paid subscription, no trial
             session_db.add(org)
         session_db.commit()
         if orgs:
@@ -208,10 +242,11 @@ async def stripe_webhook(
             select(Organization).where(Organization.stripe_customer_id == customer_id)
         ))
         for org in orgs:
-            org.plan = PLAN_STARTER
+            org.plan = PLAN_NONE
+            org.trial_ends_at = None
             session_db.add(org)
         session_db.commit()
         if orgs:
-            logger.info("Downgraded %d org(s) to Starter after subscription.deleted", len(orgs))
+            logger.info("Downgraded %d org(s) to none after subscription.deleted", len(orgs))
 
     return JSONResponse(content={"received": True})

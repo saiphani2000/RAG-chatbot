@@ -22,7 +22,7 @@ export default function DashboardLayout({
   children: React.ReactNode;
 }) {
   const path = usePathname();
-  const { orgError, apiUrl } = useOrg();
+  const { orgError, apiUrl, plan } = useOrg();
 
   return (
     <div className="min-h-screen flex">
@@ -51,6 +51,20 @@ export default function DashboardLayout({
         </div>
       </aside>
       <main className="flex-1 p-8 overflow-auto">
+        {plan === "none" && path !== "/dashboard/billing" && (
+          <div className="mb-6 p-4 rounded-lg bg-violet-950/50 border border-violet-700 text-violet-200">
+            <p className="font-medium">Subscribe to get started</p>
+            <p className="text-sm mt-1 text-violet-200/90">
+              Starter: Card required, 14-day trial then $2/month. Pro: 14-day trial, no card—try unlimited access.
+            </p>
+            <Link
+              href="/dashboard/billing"
+              className="mt-3 inline-block rounded-lg bg-violet-600 px-4 py-2 text-sm font-medium text-white hover:bg-violet-500"
+            >
+              Subscribe to Starter
+            </Link>
+          </div>
+        )}
         {orgError && (
           <div className="mb-6 p-4 rounded-lg bg-amber-950/50 border border-amber-800 text-amber-200">
             <p className="font-medium">Could not connect to the API</p>

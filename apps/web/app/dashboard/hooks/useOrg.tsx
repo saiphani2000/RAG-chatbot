@@ -10,6 +10,7 @@ export function useOrg() {
   const { organization, isLoaded: orgLoaded } = useOrganization();
   const { user, isLoaded: userLoaded } = useUser();
   const [orgId, setOrgId] = useState<string | null>(null);
+  const [plan, setPlan] = useState<string>("none");
   const [clerkReady, setClerkReady] = useState(false);
   const [orgError, setOrgError] = useState<string | null>(null);
 
@@ -20,19 +21,19 @@ export function useOrg() {
     if (organization?.id) {
       const params = new URLSearchParams({ name: organization.name || "My Org" });
       if (user?.id) params.set("user_id", user.id);
-      api<{ id: string; name: string }>(
+      api<{ id: string; name: string; plan?: string }>(
         `/organizations/by-clerk/${organization.id}?${params}`
       )
-        .then((r) => { setOrgId(r.id); setOrgError(null); })
+        .then((r) => { setOrgId(r.id); setPlan(r.plan || "none"); setOrgError(null); })
         .catch((e) => setOrgError(e?.message || "Could not reach API"));
     } else if (user?.id) {
-      api<{ id: string }>(
+      api<{ id: string; name?: string; plan?: string }>(
         `/organizations/by-user/${user.id}?name=${encodeURIComponent("My Org")}`
       )
-        .then((r) => { setOrgId(r.id); setOrgError(null); })
+        .then((r) => { setOrgId(r.id); setPlan(r.plan || "none"); setOrgError(null); })
         .catch((e) => setOrgError(e?.message || "Could not reach API"));
     }
   }, [orgLoaded, userLoaded, organization?.id, organization?.name, user?.id]);
 
-  return { orgId, clerkReady, orgError, apiUrl: API_URL };
+  return { orgId, plan, clerkReady, orgError, apiUrl: API_URL };
 }

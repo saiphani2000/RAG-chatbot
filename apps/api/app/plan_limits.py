@@ -1,10 +1,11 @@
-"""Plan limits: starter (3 sources, 500 convos/month), pro/business unlimited."""
+"""Plan limits: none (no access until subscribed), starter (3 sources, 500 convos/month), pro/business unlimited."""
 
 from datetime import datetime
 from sqlmodel import Session, select, func
 
 from app.models import Organization, Source, Conversation
 
+PLAN_NONE = "none"
 PLAN_STARTER = "starter"
 PLAN_PRO = "pro"
 PLAN_BUSINESS = "business"
@@ -14,14 +15,28 @@ STARTER_MAX_CONVERSATIONS_PER_MONTH = 500
 
 
 def get_org_plan(session: Session, org_id: str) -> str:
-    """Return plan for org: starter, pro, or business. Default starter."""
+    """Return plan for org: none, starter, pro, or business. Pro trial expires after trial_ends_at."""
     org = session.get(Organization, org_id)
     if not org:
-        return PLAN_STARTER
-    plan = (getattr(org, "plan", None) or "starter").lower()
-    if plan not in (PLAN_STARTER, PLAN_PRO, PLAN_BUSINESS):
-        return PLAN_STARTER
+        return PLAN_NONE
+    plan = (getattr(org, "plan", None) or PLAN_NONE).lower()
+    if plan not in (PLAN_NONE, PLAN_STARTER, PLAN_PRO, PLAN_BUSINESS):
+        return PLAN_NONE
+    # Pro trial (no card): revoke when expired, persist downgrade
+    if plan == PLAN_PRO:
+        trial_ends = getattr(org, "trial_ends_at", None)
+        if trial_ends and trial_ends < datetime.utcnow():
+            org.plan = PLAN_NONE
+            org.trial_ends_at = None
+            session.add(org)
+            session.commit()
+            return PLAN_NONE
     return plan
+
+
+def has_active_subscription(session: Session, org_id: str) -> bool:
+    """True if org has starter, pro, or business (has completed checkout)."""
+    return get_org_plan(session, org_id) in (PLAN_STARTER, PLAN_PRO, PLAN_BUSINESS)
 
 
 def is_pro_or_business(session: Session, org_id: str) -> bool:
@@ -30,7 +45,14 @@ def is_pro_or_business(session: Session, org_id: str) -> bool:
 
 
 def check_sources_limit(session: Session, org_id: str) -> None:
-    """Raise HTTPException 403 if org is on Starter and already at max sources."""
+    """Raise HTTPException 403 if org has no subscription or (Starter and at max sources)."""
+    plan = get_org_plan(session, org_id)
+    if plan == PLAN_NONE:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=403,
+            detail="Subscribe to Starter to get started. Enter your card for a 14-day free trial, then $2/month.",
+        )
     if is_pro_or_business(session, org_id):
         return
     row = session.exec(
@@ -59,7 +81,14 @@ def count_conversations_this_month(session: Session, org_id: str) -> int:
 
 
 def check_conversations_limit(session: Session, org_id: str) -> None:
-    """Raise HTTPException 403 if org is on Starter and at monthly conversation limit."""
+    """Raise HTTPException 403 if org has no subscription or (Starter and at monthly limit)."""
+    plan = get_org_plan(session, org_id)
+    if plan == PLAN_NONE:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=403,
+            detail="Subscribe to Starter to get started. Enter your card for a 14-day free trial, then $2/month.",
+        )
     if is_pro_or_business(session, org_id):
         return
     count = count_conversations_this_month(session, org_id)

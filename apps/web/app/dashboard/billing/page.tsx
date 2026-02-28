@@ -8,17 +8,21 @@ import { api } from "@/lib/api";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function BillingPage() {
-  const { orgId } = useOrg();
+  const { orgId, plan: orgPlan } = useOrg();
   const { user } = useUser();
-  const [plan, setPlan] = useState<string>("starter");
+  const [plan, setPlan] = useState<string>("none");
+  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!orgId) return;
-    api<{ id: string; name: string; plan: string }>(`/organizations/${orgId}`)
-      .then((r) => setPlan(r.plan || "starter"))
-      .catch(() => setPlan("starter"));
+    api<{ id: string; name: string; plan: string; trial_ends_at?: string }>(`/organizations/${orgId}`)
+      .then((r) => {
+        setPlan(r.plan || "none");
+        setTrialEndsAt(r.trial_ends_at || null);
+      })
+      .catch(() => setPlan("none"));
   }, [orgId]);
 
   const openPortal = () => {
@@ -66,6 +70,28 @@ export default function BillingPage() {
       .finally(() => setLoading(false));
   };
 
+  const startProTrial = () => {
+    if (!orgId) return;
+    setLoading(true);
+    setError(null);
+    fetch(`${API_URL}/billing/start-pro-trial`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ org_id: orgId }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.plan === "pro") {
+          setPlan("pro");
+          setTrialEndsAt(data.trial_ends_at || null);
+        } else {
+          setError(data.detail || "Could not start trial");
+        }
+      })
+      .catch((e) => setError(e?.message || "Failed to start Pro trial"))
+      .finally(() => setLoading(false));
+  };
+
   const upgradeToPro = (annual: boolean) => {
     if (!orgId) return;
     setLoading(true);
@@ -92,6 +118,8 @@ export default function BillingPage() {
       .finally(() => setLoading(false));
   };
 
+  const activePlan = (plan === "none" && orgPlan && orgPlan !== "none") ? orgPlan : plan;
+
   if (!orgId) return <div className="text-zinc-400">Loading...</div>;
 
   return (
@@ -100,11 +128,14 @@ export default function BillingPage() {
       <div className="max-w-xl space-y-6">
         <div className="rounded-xl border border-white/10 bg-white/[0.02] p-6">
           <p className="text-sm text-zinc-500 uppercase tracking-wider">Current plan</p>
-          <p className="mt-2 text-xl font-semibold text-white capitalize">{plan}</p>
+          <p className="mt-2 text-xl font-semibold text-white capitalize">{activePlan}</p>
           <p className="mt-2 text-zinc-400 text-sm">
-            {plan === "starter" && "Up to 3 sources, 500 conversations/month. Upgrade for unlimited usage and full analytics."}
-            {plan === "pro" && "Unlimited sources and conversations, full analytics, webhooks, domain allowlist."}
-            {plan === "business" && "Custom limits and dedicated support."}
+            {activePlan === "none" && "Subscribe to get started. Option 1: Enter your card for Starter (14-day trial, then $2/month). Option 2: Start Pro trial (14 days, no card)."}
+            {activePlan === "starter" && "Up to 3 sources, 500 conversations/month. Upgrade for unlimited usage and full analytics."}
+            {activePlan === "pro" && (trialEndsAt
+              ? "Your Pro trial ends soon. Subscribe to keep Pro access."
+              : "Unlimited sources and conversations, full analytics, webhooks, domain allowlist.")}
+            {activePlan === "business" && "Custom limits and dedicated support."}
           </p>
         </div>
         {error && (
@@ -113,24 +144,61 @@ export default function BillingPage() {
           </div>
         )}
         <div className="flex flex-wrap gap-3">
-          <button
-            type="button"
-            onClick={openPortal}
-            disabled={loading}
-            className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-5 py-2.5 text-sm font-medium text-white"
-          >
-            {loading ? "Opening…" : "Manage billing & subscription"}
-          </button>
-          {plan === "starter" && (
+          {activePlan === "none" && (
             <>
               <button
                 type="button"
                 onClick={upgradeToStarter}
                 disabled={loading}
-                className="rounded-xl border border-zinc-500 text-zinc-400 hover:bg-zinc-500/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium"
+                className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-6 py-3 text-sm font-medium text-white"
               >
-                Subscribe to Starter ($2/mo)
+                {loading ? "Opening…" : "Subscribe to Starter — 14-day trial, then $2/month (card required)"}
               </button>
+              <button
+                type="button"
+                onClick={startProTrial}
+                disabled={loading}
+                className="rounded-xl border border-emerald-500 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50 px-6 py-3 text-sm font-medium"
+              >
+                {loading ? "Starting…" : "Start Pro trial — 14 days, no card"}
+              </button>
+            </>
+          )}
+          {activePlan !== "none" && (
+            <button
+              type="button"
+              onClick={openPortal}
+              disabled={loading}
+              className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-5 py-2.5 text-sm font-medium text-white"
+            >
+              {loading ? "Opening…" : "Manage billing & subscription"}
+            </button>
+          )}
+          {activePlan === "pro" && trialEndsAt && (
+            <>
+              <p className="text-sm text-amber-400 w-full">
+                Trial ends {new Date(trialEndsAt).toLocaleDateString()}. Subscribe to keep Pro.
+              </p>
+              <button
+                type="button"
+                onClick={() => upgradeToPro(false)}
+                disabled={loading}
+                className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-5 py-2.5 text-sm font-medium text-white"
+              >
+                Subscribe to Pro ($50/mo)
+              </button>
+              <button
+                type="button"
+                onClick={() => upgradeToPro(true)}
+                disabled={loading}
+                className="rounded-xl border border-emerald-500 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium"
+              >
+                Pro annually ($500/yr)
+              </button>
+            </>
+          )}
+          {activePlan === "starter" && (
+            <>
               <button
                 type="button"
                 onClick={() => upgradeToPro(false)}
@@ -151,7 +219,11 @@ export default function BillingPage() {
           )}
         </div>
         <p className="text-zinc-500 text-sm">
-          Manage payment method, invoices, and cancel or change plan in the billing portal. Upgrading starts a 14-day free trial.
+          {activePlan === "none"
+            ? "Starter: Enter card for 14-day trial, then $2/month. Pro: 14-day trial, no card—subscribe before it ends to keep Pro."
+            : activePlan === "pro" && trialEndsAt
+              ? "Your Pro trial is active. Subscribe before it ends to continue using Pro features."
+              : "Manage payment method, invoices, and cancel or change plan in the billing portal."}
         </p>
       </div>
     </div>
