@@ -12,6 +12,8 @@ import {
   ArrowRight,
   Sparkles,
   CheckCircle2,
+  Phone,
+  Mail,
 } from "lucide-react";
 
 function Nav() {
@@ -33,8 +35,14 @@ function Nav() {
           <a href="#how-it-works" className="text-sm font-medium text-zinc-400 transition hover:text-white">
             How it works
           </a>
+          <a href="#pricing" className="text-sm font-medium text-zinc-400 transition hover:text-white">
+            Pricing
+          </a>
           <a href="#why" className="text-sm font-medium text-zinc-400 transition hover:text-white">
             Why us
+          </a>
+          <a href="#contact" className="text-sm font-medium text-zinc-400 transition hover:text-white">
+            Contact
           </a>
         </nav>
         <div className="flex items-center gap-3">
@@ -216,6 +224,92 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Pricing */}
+      <section id="pricing" className="scroll-mt-24 border-t border-white/5 bg-[#0d0d12] py-24 md:py-32">
+        <div className="mx-auto max-w-6xl px-6">
+          <h2 className="font-heading text-3xl font-bold tracking-tight text-white md:text-4xl">
+            Simple pricing that scales with you
+          </h2>
+          <p className="mt-4 max-w-2xl text-lg text-zinc-400">
+            Start free, upgrade when you need more. No hidden fees.
+          </p>
+          <div className="mt-16 grid gap-8 md:grid-cols-3">
+            {/* Starter */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-8">
+              <h3 className="font-heading text-xl font-semibold text-white">Starter</h3>
+              <p className="mt-2 text-zinc-400">Try everything. Perfect for small sites and side projects.</p>
+              <div className="mt-6 flex items-baseline gap-1">
+                <span className="font-heading text-4xl font-bold text-white">$0</span>
+                <span className="text-zinc-500">/month</span>
+              </div>
+              <ul className="mt-8 space-y-4 text-sm text-zinc-300">
+                <li className="flex items-center gap-2">1 organization</li>
+                <li className="flex items-center gap-2">Up to 3 knowledge sources</li>
+                <li className="flex items-center gap-2">500 conversations / month</li>
+                <li className="flex items-center gap-2">Widget + citations + escalation</li>
+                <li className="flex items-center gap-2">Slack & email notifications</li>
+              </ul>
+              <Link
+                href="/sign-up"
+                className="mt-8 block w-full rounded-xl border border-zinc-600 py-3 text-center text-sm font-medium text-white transition hover:border-violet-500 hover:bg-white/5"
+              >
+                Get started free
+              </Link>
+            </div>
+
+            {/* Pro — highlighted */}
+            <div className="relative rounded-2xl border-2 border-violet-500/50 bg-gradient-to-b from-violet-500/10 to-transparent p-8 shadow-lg shadow-violet-500/10">
+              <div className="absolute -top-3 left-1/2 -translate-x-1/2 rounded-full bg-violet-600 px-3 py-0.5 text-xs font-semibold text-white">
+                Most popular
+              </div>
+              <h3 className="font-heading text-xl font-semibold text-white">Pro</h3>
+              <p className="mt-2 text-zinc-400">For growing teams. Start with a 14-day free trial—no card required.</p>
+              <div className="mt-6 flex items-baseline gap-1">
+                <span className="font-heading text-4xl font-bold text-white">$79</span>
+                <span className="text-zinc-500">/month</span>
+              </div>
+              <p className="mt-2 text-sm text-emerald-400">Save 2 months — $790/year when billed annually</p>
+              <ul className="mt-8 space-y-4 text-sm text-zinc-300">
+                <li className="flex items-center gap-2">Everything in Starter</li>
+                <li className="flex items-center gap-2">Unlimited sources & conversations</li>
+                <li className="flex items-center gap-2">Full analytics & deflection metrics</li>
+                <li className="flex items-center gap-2">Webhooks (Zapier, Zendesk)</li>
+                <li className="flex items-center gap-2">Domain allowlist & data retention</li>
+                <li className="flex items-center gap-2">Priority email support</li>
+              </ul>
+              <Link
+                href="/sign-up"
+                className="mt-8 block w-full rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 py-3 text-center text-sm font-semibold text-white shadow-lg shadow-violet-500/25 transition hover:shadow-violet-500/40"
+              >
+                Start 14-day free trial
+              </Link>
+            </div>
+
+            {/* Business */}
+            <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-8">
+              <h3 className="font-heading text-xl font-semibold text-white">Business</h3>
+              <p className="mt-2 text-zinc-400">For larger teams. Custom limits and usage-based add-ons available.</p>
+              <div className="mt-6 flex items-baseline gap-1">
+                <span className="font-heading text-4xl font-bold text-white">Custom</span>
+              </div>
+              <ul className="mt-8 space-y-4 text-sm text-zinc-300">
+                <li className="flex items-center gap-2">Everything in Pro</li>
+                <li className="flex items-center gap-2">Multiple organizations</li>
+                <li className="flex items-center gap-2">SSO & advanced security</li>
+                <li className="flex items-center gap-2">SLA & dedicated support</li>
+                <li className="flex items-center gap-2">Custom integrations</li>
+              </ul>
+              <a
+                href="#contact"
+                className="mt-8 block w-full rounded-xl border border-zinc-600 py-3 text-center text-sm font-medium text-white transition hover:border-violet-500 hover:bg-white/5"
+              >
+                Contact us
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+
       {/* Why us */}
       <section id="why" className="scroll-mt-24 py-24 md:py-32">
         <div className="mx-auto max-w-6xl px-6">
@@ -242,6 +336,44 @@ export default function Home() {
               </li>
             ))}
           </ul>
+        </div>
+      </section>
+
+      {/* Contact us */}
+      <section id="contact" className="scroll-mt-24 border-t border-white/5 py-24 md:py-32">
+        <div className="mx-auto max-w-3xl px-6 text-center">
+          <h2 className="font-heading text-3xl font-bold tracking-tight text-white md:text-4xl">
+            Contact us
+          </h2>
+          <p className="mt-4 text-lg text-zinc-400">
+            Questions about pricing, custom plans, or enterprise? We’re here to help.
+          </p>
+          <div className="mt-12 flex flex-col items-center gap-8 sm:flex-row sm:justify-center">
+            <a
+              href="tel:+18573959451"
+              className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-8 py-5 transition hover:border-violet-500/30 hover:bg-white/[0.04]"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/20 text-violet-400">
+                <Phone className="h-6 w-6" />
+              </div>
+              <div className="text-left">
+                <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Phone</p>
+                <p className="font-heading text-lg font-semibold text-white">+1 (857) 395-9451</p>
+              </div>
+            </a>
+            <a
+              href="mailto:sabhisheksagar200@gmail.com"
+              className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-8 py-5 transition hover:border-violet-500/30 hover:bg-white/[0.04]"
+            >
+              <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/20 text-violet-400">
+                <Mail className="h-6 w-6" />
+              </div>
+              <div className="text-left">
+                <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Email</p>
+                <p className="font-heading text-lg font-semibold text-white">sabhisheksagar200@gmail.com</p>
+              </div>
+            </a>
+          </div>
         </div>
       </section>
 
@@ -295,7 +427,9 @@ export default function Home() {
           <div className="flex gap-8 text-sm text-zinc-500">
             <a href="#features" className="transition hover:text-zinc-300">Features</a>
             <a href="#how-it-works" className="transition hover:text-zinc-300">How it works</a>
+            <a href="#pricing" className="transition hover:text-zinc-300">Pricing</a>
             <Link href="/dashboard" className="transition hover:text-zinc-300">Dashboard</Link>
+            <a href="#contact" className="transition hover:text-zinc-300">Contact</a>
           </div>
         </div>
       </footer>
