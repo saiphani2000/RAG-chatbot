@@ -40,6 +40,32 @@ export default function BillingPage() {
       .finally(() => setLoading(false));
   };
 
+  const upgradeToStarter = () => {
+    if (!orgId) return;
+    setLoading(true);
+    setError(null);
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const customerEmail = user?.primaryEmailAddress?.emailAddress || undefined;
+    fetch(`${API_URL}/billing/create-checkout-session`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        org_id: orgId,
+        plan: "starter",
+        success_url: `${origin}/dashboard/billing?success=1`,
+        cancel_url: `${origin}/dashboard/billing`,
+        customer_email: customerEmail,
+      }),
+    })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data.url) window.location.href = data.url;
+        else setError(data.detail || "Could not start checkout");
+      })
+      .catch((e) => setError(e?.message || "Failed to start checkout"))
+      .finally(() => setLoading(false));
+  };
+
   const upgradeToPro = (annual: boolean) => {
     if (!orgId) return;
     setLoading(true);
@@ -97,6 +123,14 @@ export default function BillingPage() {
           </button>
           {plan === "starter" && (
             <>
+              <button
+                type="button"
+                onClick={upgradeToStarter}
+                disabled={loading}
+                className="rounded-xl border border-zinc-500 text-zinc-400 hover:bg-zinc-500/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium"
+              >
+                Subscribe to Starter ($2/mo)
+              </button>
               <button
                 type="button"
                 onClick={() => upgradeToPro(false)}

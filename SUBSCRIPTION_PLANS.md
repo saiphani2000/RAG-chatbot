@@ -45,4 +45,4 @@ This document outlines the pricing strategy behind SupportCopilot’s tiers and 
 ## Where to change pricing and billing
 
 - **Website:** `apps/web/app/page.tsx` — Pricing section: Starter $2, Pro $50, annual $500.
-- **Backend:** Stripe billing is implemented. Enforcements: `app/plan_limits.py` (sources 3, conversations/month 500 for Starter); `app/routers/sources.py`, `app/routers/chat.py`, `app/routers/organizations.py` (webhook/org_settings), `app/routers/analytics.py` (overview). Billing: `app/routers/billing.py` (checkout, portal, webhook). Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_ANNUAL` in API env.
+- **Backend:** Stripe billing is implemented. Enforcements: `app/plan_limits.py` (sources 3, conversations/month 500 for Starter); `app/routers/sources.py`, `app/routers/chat.py`, `app/routers/organizations.py` (webhook/org_settings), `app/routers/analytics.py` (overview). Billing: `app/routers/billing.py` (checkout, portal, webhook). Set `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `STRIPE_PRICE_STARTER`, `STRIPE_PRICE_PRO_MONTHLY`, `STRIPE_PRICE_PRO_ANNUAL` in API env.

@@ -25,7 +25,7 @@ if settings.stripe_secret_key:
 class CreateCheckoutRequest(BaseModel):
     org_id: str
     price_id: Optional[str] = None
-    plan: Optional[str] = None  # pro_monthly | pro_annual
+    plan: Optional[str] = None  # starter | pro_monthly | pro_annual
     success_url: str
     cancel_url: str
     customer_email: Optional[str] = None
@@ -36,12 +36,23 @@ class CreatePortalRequest(BaseModel):
     return_url: str
 
 
+def _price_id_to_plan(price_id: str | None) -> str:
+    """Map Stripe price ID to plan name."""
+    if not price_id:
+        return PLAN_STARTER
+    if price_id == settings.stripe_price_starter:
+        return PLAN_STARTER
+    if price_id in (settings.stripe_price_pro_monthly, settings.stripe_price_pro_annual):
+        return PLAN_PRO
+    return PLAN_STARTER
+
+
 @router.post("/create-checkout-session")
 def create_checkout_session(
     req: CreateCheckoutRequest,
     session: Session = Depends(get_session_dep),
 ):
-    """Create a Stripe Checkout session for subscribing to Pro. Links subscription to org via client_reference_id."""
+    """Create a Stripe Checkout session for subscribing to Starter or Pro. Links subscription to org via client_reference_id."""
     if not settings.stripe_secret_key:
         raise HTTPException(status_code=503, detail="Billing is not configured")
     org = session.get(Organization, req.org_id)
@@ -50,14 +61,16 @@ def create_checkout_session(
 
     price_id = req.price_id
     if not price_id and req.plan:
-        if req.plan == "pro_monthly" and settings.stripe_price_pro_monthly:
+        if req.plan == "starter" and settings.stripe_price_starter:
+            price_id = settings.stripe_price_starter
+        elif req.plan == "pro_monthly" and settings.stripe_price_pro_monthly:
             price_id = settings.stripe_price_pro_monthly
         elif req.plan == "pro_annual" and settings.stripe_price_pro_annual:
             price_id = settings.stripe_price_pro_annual
     if not price_id:
         raise HTTPException(
             status_code=400,
-            detail="Provide price_id or plan (pro_monthly / pro_annual). Configure STRIPE_PRICE_PRO_MONTHLY and STRIPE_PRICE_PRO_ANNUAL.",
+            detail="Provide price_id or plan (starter / pro_monthly / pro_annual). Configure STRIPE_PRICE_STARTER, STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_ANNUAL.",
         )
 
     try:
@@ -153,15 +166,31 @@ async def stripe_webhook(
         org = session_db.get(Organization, org_id)
         if org:
             org.stripe_customer_id = sess.get("customer") or getattr(org, "stripe_customer_id", None)
-            org.plan = PLAN_PRO
+            # Determine plan from subscription price
+            sub_id = sess.get("subscription")
+            if sub_id:
+                try:
+                    sub = stripe.Subscription.retrieve(sub_id)
+                    items = sub.get("items", {}).get("data", [])
+                    price_id = items[0]["price"]["id"] if items else None
+                    org.plan = _price_id_to_plan(price_id)
+                except stripe.error.StripeError:
+                    org.plan = PLAN_PRO  # fallback for Pro checkout
+            else:
+                org.plan = PLAN_PRO
             session_db.add(org)
             session_db.commit()
-            logger.info("Updated org %s to Pro after checkout", org_id)
+            logger.info("Updated org %s to plan %s after checkout", org_id, org.plan)
 
     elif event.type == "customer.subscription.updated":
         sub = event.data.object
         customer_id = sub.get("customer")
-        plan = PLAN_PRO if sub.get("status") in ("active", "trialing") else PLAN_STARTER
+        if sub.get("status") not in ("active", "trialing"):
+            plan = PLAN_STARTER
+        else:
+            items = sub.get("items", {}).get("data", [])
+            price_id = items[0]["price"]["id"] if items else None
+            plan = _price_id_to_plan(price_id)
         orgs = list(session_db.exec(
             select(Organization).where(Organization.stripe_customer_id == customer_id)
         ))

@@ -60,6 +60,7 @@ Open http://localhost:3000
 | RATE_LIMIT_PER_MINUTE | Per-org rate limit | 60 |
 | STRIPE_SECRET_KEY | Stripe API key for billing | |
 | STRIPE_WEBHOOK_SECRET | Stripe webhook signing secret | |
+| STRIPE_PRICE_STARTER | Stripe Price ID for Starter $2/mo | |
 | STRIPE_PRICE_PRO_MONTHLY | Stripe Price ID for Pro $50/mo | |
 | STRIPE_PRICE_PRO_ANNUAL | Stripe Price ID for Pro $500/yr | |
 
