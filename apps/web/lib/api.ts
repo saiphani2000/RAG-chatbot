@@ -27,5 +27,10 @@ export async function api<T>(
     }
     throw new Error(err || `HTTP ${res.status}`);
   }
-  return res.json();
+  const contentType = res.headers.get("content-type") || "";
+  if (contentType.includes("application/json")) {
+    const text = await res.text();
+    return (text ? JSON.parse(text) : {}) as T;
+  }
+  return {} as T;
 }

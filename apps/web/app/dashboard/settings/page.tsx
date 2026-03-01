@@ -15,6 +15,8 @@ export default function SettingsPage() {
   const [allowedOrigins, setAllowedOrigins] = useState("");
   const [retentionDays, setRetentionDays] = useState("");
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [savingSection, setSavingSection] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useState<string | null>(null);
 
   const onSaveError = (e: unknown) => {
     const msg = e instanceof Error ? e.message : "Failed to save";
@@ -57,42 +59,60 @@ export default function SettingsPage() {
   const saveOrg = () => {
     if (!orgId) return;
     setSaveError(null);
+    setSaveSuccess(null);
+    setSavingSection("org");
     api(`/organizations/${orgId}`, {
       method: "PATCH",
       body: JSON.stringify({ name: orgName }),
-    }).then(() => setSaveError(null)).catch(onSaveError);
+    })
+      .then(() => { setSaveError(null); setSaveSuccess("Organization name saved"); setSavingSection(null); setTimeout(() => setSaveSuccess(null), 3000); })
+      .catch((e) => { onSaveError(e); setSavingSection(null); });
   };
 
   const saveSlack = () => {
     if (!orgId || !slackWebhook.trim()) return;
     setSaveError(null);
+    setSaveSuccess(null);
+    setSavingSection("slack");
     api("/organizations/integrations", {
       method: "POST",
       body: JSON.stringify({ org_id: orgId, type: "slack", config: { webhook_url: slackWebhook } }),
-    }).then(() => setSaveError(null)).catch(onSaveError);
+    })
+      .then(() => { setSaveError(null); setSaveSuccess("Slack webhook saved"); setSavingSection(null); setTimeout(() => setSaveSuccess(null), 3000); })
+      .catch((e) => { onSaveError(e); setSavingSection(null); });
   };
 
   const saveOwnerEmail = () => {
     if (!orgId) return;
     setSaveError(null);
+    setSaveSuccess(null);
+    setSavingSection("owner");
     api("/organizations/integrations", {
       method: "POST",
       body: JSON.stringify({ org_id: orgId, type: "owner_notification", config: { email: ownerEmail.trim() } }),
-    }).then(() => setSaveError(null)).catch(onSaveError);
+    })
+      .then(() => { setSaveError(null); setSaveSuccess("Owner email saved"); setSavingSection(null); setTimeout(() => setSaveSuccess(null), 3000); })
+      .catch((e) => { onSaveError(e); setSavingSection(null); });
   };
 
   const saveWebhook = () => {
     if (!orgId) return;
     setSaveError(null);
+    setSaveSuccess(null);
+    setSavingSection("webhook");
     api("/organizations/integrations", {
       method: "POST",
       body: JSON.stringify({ org_id: orgId, type: "webhook", config: { url: webhookUrl.trim() } }),
-    }).then(() => setSaveError(null)).catch(onSaveError);
+    })
+      .then(() => { setSaveError(null); setSaveSuccess("Webhook URL saved"); setSavingSection(null); setTimeout(() => setSaveSuccess(null), 3000); })
+      .catch((e) => { onSaveError(e); setSavingSection(null); });
   };
 
   const saveOrgSettings = () => {
     if (!orgId) return;
     setSaveError(null);
+    setSaveSuccess(null);
+    setSavingSection("org_settings");
     const origins = allowedOrigins.split(",").map((o) => o.trim()).filter(Boolean);
     const retention = retentionDays.trim() ? parseInt(retentionDays, 10) : 0;
     api("/organizations/integrations", {
@@ -102,7 +122,9 @@ export default function SettingsPage() {
         type: "org_settings",
         config: { answer_mode: answerMode, allowed_origins: origins, conversation_retention_days: isNaN(retention) ? 0 : retention },
       }),
-    }).then(() => setSaveError(null)).catch(onSaveError);
+    })
+      .then(() => { setSaveError(null); setSaveSuccess("Settings saved"); setSavingSection(null); setTimeout(() => setSaveSuccess(null), 3000); })
+      .catch((e) => { onSaveError(e); setSavingSection(null); });
   };
 
   if (!orgId) return <div>Loading...</div>;
@@ -115,6 +137,11 @@ export default function SettingsPage() {
           {saveError}
         </div>
       )}
+      {saveSuccess && (
+        <div className="mb-6 p-4 rounded-lg bg-emerald-950/50 border border-emerald-800 text-emerald-200 text-sm">
+          {saveSuccess}
+        </div>
+      )}
       <div className="space-y-6 max-w-xl">
         <div>
           <label className="block text-sm text-zinc-400 mb-2">Organization name</label>
@@ -124,7 +151,9 @@ export default function SettingsPage() {
               onChange={(e) => setOrgName(e.target.value)}
               className="flex-1 px-4 py-2 rounded bg-zinc-800 border border-zinc-700"
             />
-            <button onClick={saveOrg} className="px-4 py-2 rounded bg-violet-600">Save</button>
+            <button onClick={saveOrg} disabled={savingSection === "org"} className="px-4 py-2 rounded bg-violet-600 disabled:opacity-60 disabled:cursor-not-allowed">
+              {savingSection === "org" ? "Saving…" : "Save"}
+            </button>
           </div>
         </div>
         <div>
@@ -136,7 +165,9 @@ export default function SettingsPage() {
               placeholder="https://hooks.slack.com/..."
               className="flex-1 px-4 py-2 rounded bg-zinc-800 border border-zinc-700"
             />
-            <button onClick={saveSlack} className="px-4 py-2 rounded bg-violet-600">Save</button>
+            <button onClick={saveSlack} disabled={savingSection === "slack"} className="px-4 py-2 rounded bg-violet-600 disabled:opacity-60 disabled:cursor-not-allowed">
+              {savingSection === "slack" ? "Saving…" : "Save"}
+            </button>
           </div>
         </div>
         <div>
@@ -149,7 +180,9 @@ export default function SettingsPage() {
               placeholder="https://hooks.zapier.com/..."
               className="flex-1 px-4 py-2 rounded bg-zinc-800 border border-zinc-700"
             />
-            <button onClick={saveWebhook} className="px-4 py-2 rounded bg-violet-600">Save</button>
+            <button onClick={saveWebhook} disabled={savingSection === "webhook"} className="px-4 py-2 rounded bg-violet-600 disabled:opacity-60 disabled:cursor-not-allowed">
+              {savingSection === "webhook" ? "Saving…" : "Save"}
+            </button>
           </div>
         </div>
         <div>
@@ -183,7 +216,9 @@ export default function SettingsPage() {
             placeholder="0"
             className="w-full px-4 py-2 rounded bg-zinc-800 border border-zinc-700 mb-2"
           />
-          <button onClick={saveOrgSettings} className="px-4 py-2 rounded bg-violet-600">Save</button>
+          <button onClick={saveOrgSettings} disabled={savingSection === "org_settings"} className="px-4 py-2 rounded bg-violet-600 disabled:opacity-60 disabled:cursor-not-allowed">
+            {savingSection === "org_settings" ? "Saving…" : "Save"}
+          </button>
         </div>
         <div>
           <label className="block text-sm text-zinc-400 mb-2">Owner email (for escalation notifications)</label>
@@ -196,7 +231,9 @@ export default function SettingsPage() {
               placeholder="owner@yourcompany.com"
               className="flex-1 px-4 py-2 rounded bg-zinc-800 border border-zinc-700"
             />
-            <button onClick={saveOwnerEmail} className="px-4 py-2 rounded bg-violet-600">Save</button>
+            <button onClick={saveOwnerEmail} disabled={savingSection === "owner"} className="px-4 py-2 rounded bg-violet-600 disabled:opacity-60 disabled:cursor-not-allowed">
+              {savingSection === "owner" ? "Saving…" : "Save"}
+            </button>
           </div>
         </div>
         <div>
