@@ -124,14 +124,9 @@ function ChatPanel({
   return (
     <>
       <div className="flex flex-col h-full min-h-0 bg-[#f0f2f5] text-[#050505] font-sans antialiased">
-        {/* Header — Dell-style with controls */}
+        {/* Header — no purple icon in panel */}
         <div className="flex items-center gap-3 px-4 py-3 bg-[#1a1a2e] text-white shrink-0">
           <div className="flex items-center gap-2 flex-1 min-w-0">
-            <div className="w-9 h-9 rounded-lg bg-gradient-to-br from-[#4f46e5] to-[#7c3aed] flex items-center justify-center">
-              <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24">
-                <path d="M12 2L14.09 8.26L21 9.27L16 14.14L17.18 21.02L12 17.77L6.82 21.02L8 14.14L3 9.27L9.91 8.26L12 2Z" />
-              </svg>
-            </div>
             <div>
               <div className="flex items-center gap-2">
                 <h2 className="font-semibold text-[15px]">Virtual Assistant</h2>
@@ -259,7 +254,7 @@ function ChatPanel({
             </div>
           )}
 
-          {/* Input — always visible; send via Enter (no send button inside frame) */}
+          {/* Input — always visible */}
           <div className="p-3 bg-white border-t border-[#e4e6eb] shrink-0 mt-auto">
             <div className="flex items-end gap-2">
               <input
@@ -274,6 +269,16 @@ function ChatPanel({
                 placeholder="Ask me a question..."
                 className="flex-1 px-4 py-2.5 rounded-2xl bg-[#f0f2f5] border border-[#e4e6eb] text-[15px] text-[#050505] placeholder:text-[#65676b] focus:outline-none focus:ring-2 focus:ring-[#0084ff]/30 focus:border-[#0084ff]"
               />
+              <button
+                onClick={() => send(false)}
+                disabled={loading || !input.trim()}
+                className="w-10 h-10 rounded-full bg-[#0084ff] text-white flex items-center justify-center disabled:opacity-40 hover:bg-[#0073e6] active:scale-95 transition shadow-sm"
+                aria-label="Send"
+              >
+                <svg className="w-5 h-5 ml-0.5" fill="currentColor" viewBox="0 0 24 24">
+                  <path d="M2.01 21L23 12 2.01 3 2 10l15 2-15 2z" />
+                </svg>
+              </button>
             </div>
             <button
               onClick={() => setShowEscalate(true)}
