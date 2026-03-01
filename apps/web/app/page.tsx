@@ -351,30 +351,13 @@ export default function Home() {
           <p className="mt-4 max-w-2xl text-lg text-zinc-400">
             Try the assistant below. It answers from our knowledge base and can connect you with a human when needed.
           </p>
-          <div className="mt-10">
-            {process.env.NEXT_PUBLIC_LANDING_CHAT_ORG_ID ? (
-              <div className="rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden">
-                <iframe
-                  title="SupportCopilot — Ask about our product"
-                  src={`/widget/${process.env.NEXT_PUBLIC_LANDING_CHAT_ORG_ID}?embed=1`}
-                  className="w-full h-[600px] min-h-[400px] border-0"
-                />
-              </div>
-            ) : (
-              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-12 text-center">
-                <p className="text-zinc-400">
-                  To show a live product chat here, create an organization, add your product docs to its knowledge base, then set{" "}
-                  <code className="rounded bg-zinc-800 px-2 py-0.5 text-sm text-zinc-300">NEXT_PUBLIC_LANDING_CHAT_ORG_ID</code> to that org ID in your environment.
-                </p>
-                <Link
-                  href="/sign-up"
-                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-3 text-sm font-semibold text-white"
-                >
-                  Get started
-                  <ArrowRight className="h-4 w-4" />
-                </Link>
-              </div>
-            )}
+          <div className="mt-10 rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden">
+            <iframe
+              id="supportcopilot-widget"
+              src="https://www.supportcopilotai.com/widget/e4fcc3ce-5242-4a2a-a9f6-d68b774919a8?embed=1"
+              title="Virtual Assistant"
+              className="w-full h-[600px] min-h-[400px] border-0"
+            />
           </div>
         </div>
       </section>
