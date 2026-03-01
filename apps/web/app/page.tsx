@@ -1,7 +1,6 @@
 "use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { SignedIn, SignedOut } from "@clerk/nextjs";
 import {
   MessageCircle,
@@ -89,15 +88,6 @@ export default function Home() {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_60%_50%_at_80%_50%,rgba(217,70,239,0.12),transparent)]" />
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_50%_40%_at_20%_80%,rgba(59,130,246,0.1),transparent)]" />
         <div className="relative mx-auto max-w-5xl px-6 text-center">
-          <div className="mb-6 flex justify-center">
-            <Image
-              src="https://images.unsplash.com/photo-1552728089-57bdde30beb3?w=320&h=320&fit=crop"
-              alt="Falcon — fast, precise support"
-              width={160}
-              height={160}
-              className="rounded-2xl object-cover ring-2 ring-white/10 shadow-xl"
-            />
-          </div>
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-violet-500/30 bg-violet-500/10 px-4 py-1.5 text-sm font-medium text-violet-300">
             <Sparkles className="h-4 w-4" />
             AI that actually knows your content
