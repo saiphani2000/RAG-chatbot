@@ -142,30 +142,18 @@ function ChatPanel({
               <p className="text-[11px] text-white/70">Support • Typically replies in seconds</p>
             </div>
           </div>
-          <div className="flex items-center gap-1">
-            {!embedMode && (
-              <>
-                <button
-                  onClick={onClose}
-                  className="p-2 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition"
-                  aria-label="Minimize"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-                  </svg>
-                </button>
-                <button
-                  onClick={onClose}
-                  className="p-2 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition"
-                  aria-label="Close"
-                >
-                  <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
-                  </svg>
-                </button>
-              </>
-            )}
-            {embedMode && (
+          {/* No header buttons in embed mode — parent (e.g. FloatingChat) provides its own close */}
+          {!embedMode && (
+            <div className="flex items-center gap-1">
+              <button
+                onClick={onClose}
+                className="p-2 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition"
+                aria-label="Minimize"
+              >
+                <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
+                </svg>
+              </button>
               <button
                 onClick={onClose}
                 className="p-2 rounded-lg hover:bg-white/10 text-white/80 hover:text-white transition"
@@ -175,8 +163,8 @@ function ChatPanel({
                   <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
                 </svg>
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </div>
 
         {/* Content: one scrollable area for messages, input fixed at bottom */}
