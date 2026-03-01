@@ -14,8 +14,8 @@ logger = logging.getLogger(__name__)
 DISTANCE_THRESHOLD = 2.0
 
 # When best retrieval distance is above this, we show confidence-gated message ("I might be missing that...").
-# L2 distance: lower = more similar. 1.2 = fairly dissimilar.
-LOW_CONFIDENCE_DISTANCE = 1.2
+# L2 distance: lower = more similar. 1.6 = relaxed so generic queries (e.g. "What can you help with?") reach the LLM.
+LOW_CONFIDENCE_DISTANCE = 1.6
 
 
 def retrieve_chunks(
