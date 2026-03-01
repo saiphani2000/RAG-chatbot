@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
 import { ClerkProvider } from "@clerk/nextjs";
 import { Syne, DM_Sans } from "next/font/google";
-import { FloatingChat } from "./components/FloatingChat";
 import "./globals.css";
 
 const syne = Syne({
@@ -31,7 +30,6 @@ export default function RootLayout({
       <html lang="en" className={`${syne.variable} ${dmSans.variable}`}>
         <body className="min-h-screen antialiased font-sans">
           {children}
-          <FloatingChat />
         </body>
       </html>
     </ClerkProvider>
