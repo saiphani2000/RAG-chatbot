@@ -13,7 +13,6 @@ type Message = {
 
 const QUICK_ACTIONS = [
   { label: "What can you help me with?", query: "What can you help me with?" },
-  { label: "Get technical support", query: "I need technical support." },
   { label: "Talk to a human", escalate: true },
 ];
 
