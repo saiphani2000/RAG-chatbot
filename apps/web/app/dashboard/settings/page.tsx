@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { useOrg } from "../hooks/useOrg";
 import { api } from "@/lib/api";
 
 export default function SettingsPage() {
-  const { orgId } = useOrg();
+  const { orgId, plan } = useOrg();
   const [orgName, setOrgName] = useState("");
   const [slackWebhook, setSlackWebhook] = useState("");
   const [ownerEmail, setOwnerEmail] = useState("");
@@ -201,16 +202,28 @@ export default function SettingsPage() {
         <div>
           <label className="block text-sm text-zinc-400 mb-2">Customer analytics (share with stakeholders)</label>
           <p className="text-zinc-500 text-xs mb-2">A lightweight stats page your customers or internal teams can view. Share this link or embed in an iframe.</p>
-          <pre className="p-4 rounded bg-zinc-900 border border-zinc-800 text-sm overflow-x-auto mb-4">
+          {plan === "none" ? (
+            <div className="p-4 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-400 text-sm">
+              <Link href="/dashboard/billing" className="text-violet-400 hover:text-violet-300 underline">Subscribe to Starter</Link> or start a Pro trial to view your analytics link and embed code.
+            </div>
+          ) : (
+            <pre className="p-4 rounded bg-zinc-900 border border-zinc-800 text-sm overflow-x-auto mb-4">
 {`${typeof window !== "undefined" ? window.location.origin : ""}/analytics/${orgId}?days=7`}
-          </pre>
+            </pre>
+          )}
         </div>
         <div>
           <label className="block text-sm text-zinc-400 mb-2">Embed on your website</label>
           <p className="text-zinc-500 text-sm mb-2">
             Paste this before <code className="text-zinc-400">&lt;/body&gt;</code> on any page. The iframe starts at button height and expands automatically as the chat opens — no blank space.
           </p>
-          <pre className="p-4 rounded bg-zinc-900 border border-zinc-800 text-sm overflow-x-auto whitespace-pre-wrap break-all">
+          {plan === "none" ? (
+            <div className="p-4 rounded-lg bg-zinc-900 border border-zinc-700 text-zinc-400 text-sm">
+              <Link href="/dashboard/billing" className="text-violet-400 hover:text-violet-300 underline">Subscribe to Starter</Link> or start a Pro trial to view the embed code.
+            </div>
+          ) : (
+            <>
+              <pre className="p-4 rounded bg-zinc-900 border border-zinc-800 text-sm overflow-x-auto whitespace-pre-wrap break-all">
 {`<iframe
   id="supportcopilot-widget"
   src="${typeof window !== "undefined" ? window.location.origin : ""}/widget/${orgId}"
@@ -228,8 +241,10 @@ export default function SettingsPage() {
   });
 })();
 </script>`}
-          </pre>
-          <p className="text-zinc-500 text-xs mt-2">See <strong>IMPLEMENT_WIDGET_ON_WEBSITE.md</strong> in the project root for full instructions.</p>
+              </pre>
+              <p className="text-zinc-500 text-xs mt-2">See <strong>IMPLEMENT_WIDGET_ON_WEBSITE.md</strong> in the project root for full instructions.</p>
+            </>
+          )}
         </div>
       </div>
     </div>
