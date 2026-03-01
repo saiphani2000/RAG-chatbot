@@ -44,6 +44,9 @@ function Nav() {
           <a href="#contact" className="text-sm font-medium text-zinc-400 transition hover:text-white">
             Contact
           </a>
+          <a href="#chat" className="text-sm font-medium text-zinc-400 transition hover:text-white">
+            Ask about product
+          </a>
         </nav>
         <div className="flex items-center gap-3">
           <SignedOut>
@@ -339,6 +342,43 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Live chat: ask about our product */}
+      <section id="chat" className="scroll-mt-24 border-t border-white/5 bg-[#0d0d12] py-24 md:py-32">
+        <div className="mx-auto max-w-6xl px-6">
+          <h2 className="font-heading text-3xl font-bold tracking-tight text-white md:text-4xl">
+            Ask anything about our product
+          </h2>
+          <p className="mt-4 max-w-2xl text-lg text-zinc-400">
+            Try the assistant below. It answers from our knowledge base and can connect you with a human when needed.
+          </p>
+          <div className="mt-10">
+            {process.env.NEXT_PUBLIC_LANDING_CHAT_ORG_ID ? (
+              <div className="rounded-2xl border border-white/10 bg-white/[0.02] overflow-hidden">
+                <iframe
+                  title="SupportCopilot — Ask about our product"
+                  src={`/widget/${process.env.NEXT_PUBLIC_LANDING_CHAT_ORG_ID}?embed=1`}
+                  className="w-full h-[600px] min-h-[400px] border-0"
+                />
+              </div>
+            ) : (
+              <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-12 text-center">
+                <p className="text-zinc-400">
+                  To show a live product chat here, create an organization, add your product docs to its knowledge base, then set{" "}
+                  <code className="rounded bg-zinc-800 px-2 py-0.5 text-sm text-zinc-300">NEXT_PUBLIC_LANDING_CHAT_ORG_ID</code> to that org ID in your environment.
+                </p>
+                <Link
+                  href="/sign-up"
+                  className="mt-6 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-violet-600 to-fuchsia-600 px-6 py-3 text-sm font-semibold text-white"
+                >
+                  Get started
+                  <ArrowRight className="h-4 w-4" />
+                </Link>
+              </div>
+            )}
+          </div>
+        </div>
+      </section>
+
       {/* Contact us */}
       <section id="contact" className="scroll-mt-24 border-t border-white/5 py-24 md:py-32">
         <div className="mx-auto max-w-3xl px-6 text-center">
@@ -428,6 +468,7 @@ export default function Home() {
             <a href="#features" className="transition hover:text-zinc-300">Features</a>
             <a href="#how-it-works" className="transition hover:text-zinc-300">How it works</a>
             <a href="#pricing" className="transition hover:text-zinc-300">Pricing</a>
+            <a href="#chat" className="transition hover:text-zinc-300">Ask about product</a>
             <Link href="/dashboard" className="transition hover:text-zinc-300">Dashboard</Link>
             <a href="#contact" className="transition hover:text-zinc-300">Contact</a>
           </div>

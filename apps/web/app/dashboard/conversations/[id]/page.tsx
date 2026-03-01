@@ -61,11 +61,15 @@ export default function ConversationPage() {
                 <p className="text-sm text-zinc-400 mb-2">Citations:</p>
                 {m.citations.map((c, i) => (
                   <div key={i} className="text-sm text-zinc-300">
-                    <a href={c.url} target="_blank" rel="noreferrer" className="text-violet-400 hover:underline">
-                      {c.source_title}
-                    </a>
+                    {c.url ? (
+                      <a href={c.url} target="_blank" rel="noreferrer" className="text-violet-400 hover:underline">
+                        {c.source_title}
+                      </a>
+                    ) : (
+                      <span className="text-violet-400">{c.source_title}</span>
+                    )}
                     {c.url && <span className="text-zinc-500 ml-2">({c.url})</span>}
-                    <p className="text-zinc-500 mt-1 italic">&quot;{c.quote}&quot;</p>
+                    {c.quote && <p className="text-zinc-500 mt-1 italic">&quot;{c.quote}&quot;</p>}
                   </div>
                 ))}
               </div>
