@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect } from "react";
+import { useSearchParams } from "next/navigation";
 import { useOrg } from "../hooks/useOrg";
 import { useUser } from "@clerk/nextjs";
 import { api } from "@/lib/api";
@@ -8,7 +9,8 @@ import { api } from "@/lib/api";
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
 export default function BillingPage() {
-  const { orgId, plan: orgPlan } = useOrg();
+  const { orgId, plan: orgPlan, refetch: refetchOrg } = useOrg();
+  const searchParams = useSearchParams();
   const { user } = useUser();
   const [plan, setPlan] = useState<string>("none");
   const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
@@ -24,6 +26,19 @@ export default function BillingPage() {
       })
       .catch(() => setPlan("none"));
   }, [orgId]);
+
+  // After Stripe checkout success: refetch org/plan so layout and billing show updated plan (webhook may be delayed)
+  useEffect(() => {
+    if (searchParams.get("success") !== "1" || !orgId) return;
+    refetchOrg?.();
+    // Refetch local org details so Current plan and trial_ends_at update
+    api<{ id: string; name: string; plan: string; trial_ends_at?: string }>(`/organizations/${orgId}`)
+      .then((r) => { setPlan(r.plan || "none"); setTrialEndsAt(r.trial_ends_at || null); })
+      .catch(() => {});
+    const t1 = setTimeout(() => { refetchOrg?.(); api<{ plan: string; trial_ends_at?: string }>(`/organizations/${orgId}`).then((r) => { setPlan(r.plan || "none"); setTrialEndsAt(r.trial_ends_at || null); }).catch(() => {}); }, 2000);
+    const t2 = setTimeout(() => { refetchOrg?.(); api<{ plan: string; trial_ends_at?: string }>(`/organizations/${orgId}`).then((r) => { setPlan(r.plan || "none"); setTrialEndsAt(r.trial_ends_at || null); }).catch(() => {}); }, 5000);
+    return () => { clearTimeout(t1); clearTimeout(t2); };
+  }, [searchParams, orgId, refetchOrg]);
 
   const openPortal = () => {
     if (!orgId) return;
@@ -84,6 +99,7 @@ export default function BillingPage() {
         if (data.plan === "pro") {
           setPlan("pro");
           setTrialEndsAt(data.trial_ends_at || null);
+          refetchOrg?.(); // Update layout so "Subscribe" banner disappears
         } else {
           setError(data.detail || "Could not start trial");
         }
