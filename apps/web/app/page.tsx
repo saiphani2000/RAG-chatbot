@@ -373,7 +373,7 @@ export default function Home() {
           </p>
           <div className="mt-12 flex flex-col items-center gap-8 sm:flex-row sm:justify-center">
             <a
-              href="tel:+18573959451"
+              href="tel:+12032240522"
               className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-8 py-5 transition hover:border-violet-500/30 hover:bg-white/[0.04]"
             >
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/20 text-violet-400">
@@ -381,7 +381,7 @@ export default function Home() {
               </div>
               <div className="text-left">
                 <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Phone</p>
-                <p className="font-heading text-lg font-semibold text-white">+1 (857) 395-9451</p>
+                <p className="font-heading text-lg font-semibold text-white">+1 (203) 224-0522</p>
               </div>
             </a>
             <a

@@ -23,33 +23,39 @@ You control what the chatbot knows. Add content in several ways:
 
 | Source Type | What You Add | Best For |
 |-------------|--------------|----------|
-| **Documents** | PDF, DOCX, TXT, MD, HTML, CSV | Product guides, manuals, policies |
-| **Website** | Any URL | Existing site, blog, docs |
+| **Documents** | PDF, DOCX, TXT, MD, RST, HTML, CSV | Product guides, manuals, policies |
+| **Website** | Any URL (crawl depth 1–3) | Existing site, blog, docs |
 | **FAQ** | Q&A pairs | Common questions, pricing, shipping |
 
-- Supports multiple sources per organization  
+- Supports multiple sources per organization (Starter: up to 3; Pro/Business: unlimited)  
 - Content is chunked and indexed for fast retrieval  
-- Knowledge base is stored in the cloud (ChromaDB Cloud) and survives redeploys  
+- Knowledge base stored in ChromaDB Cloud (when configured) or local; persists across deploys with Chroma Cloud  
+- Source status: pending → processing → ready (or failed)  
 - You can update or remove sources anytime  
 
 ### 2. **AI Chat with RAG (Retrieval-Augmented Generation)**
 
 - Answers are based on **your content**, not generic knowledge  
 - Citations: the assistant shows which document or page it used  
-- Follow-up questions: the assistant uses recent context  
+- Follow-up questions use recent conversation context  
 - Prompt-injection protection to reduce misuse  
+- **Confidence gating**: relaxed threshold so generic queries (e.g. “What can you help me with?”) still reach the AI  
+- **Answer modes** (Pro/Business):  
+  - **Flexible** — Allow general help; label answers without citations  
+  - **Strict** — Only answer when a source is cited; otherwise escalate  
 
 ### 3. **Embeddable Chat Widget**
 
 Add the Virtual Assistant to your website in minutes:
 
-- **Floating button** — Compact button in the corner that opens a chat panel  
-- **Inline embed** — Chat embedded in a specific section (e.g. Support page)  
-- **Custom trigger** — Use your own button to open the chat  
+- **Floating button** — Site-wide floating button (bottom-right) that opens a chat panel  
+- **Inline embed** — Chat embedded in a specific section (e.g. Support page, “Ask about our product”)  
+- **Embed mode** — Panel-only view with no launcher inside the iframe; use your own button/container  
 
 - Works on any website (HTML, WordPress, React, etc.)  
 - Responsive and mobile-friendly  
 - Scrollable chat history  
+- Quick actions: “What can you help me with?”, “Talk to a human”  
 
 ### 4. **Talk to Human / Escalation**
 
@@ -62,48 +68,128 @@ When visitors need a person:
   - Visitor contact (if provided)  
   - Link to the full conversation  
 
+- **Intent-based escalation** — Auto-escalate for refunds, legal, complaints, “speak to agent”  
 - **Human-only mode** — Once escalated, the AI stops replying; only you and the visitor chat  
 
 ### 5. **Reply to Visitors from the Dashboard**
 
 - **View full conversations** — See the whole thread in your dashboard  
 - **Reply in-chat** — Write a message; it appears in the visitor’s chat  
-- Visitors see your reply within seconds (via automatic polling)  
-- Full context (question, prior messages) in one place  
+- Visitors see your reply within ~20 seconds (automatic polling)  
+- Full context (question, prior messages, citations) in one place  
 
-### 6. **Owner Notifications**
+### 6. **Escalation Management**
 
-- **Slack** — Rich alerts with reason, contact info, and conversation preview  
-- **Email** — Escalation emails to you when someone asks to talk to a human  
+- **Claim / Unclaim** — Assign yourself or release an escalation  
+- **Priority** — Mark as Normal or Urgent  
+- **Close** — Mark resolved when done  
+- **New badge** — Highlights escalations created in the last 24 hours  
+- Filter by status: all, open, closed  
+
+### 7. **Owner Notifications**
+
+- **Slack** — Rich alerts with reason, contact info, and conversation preview (per-org webhook)  
+- **Email** — Escalation emails to owner email (SMTP) when someone asks to talk to a human  
+- **Webhook** (Pro/Business) — POST JSON to your URL (e.g. Zapier, Zendesk) on escalation; event: `escalation.created`  
 - **Dashboard** — “New” badge on recent escalations  
-- **Per-org settings** — Each organization can set its own owner email and Slack webhook  
 
-### 7. **Multi-Tenant / Multi-Organization**
+### 8. **Dashboard & Navigation**
+
+| Section | Path | Purpose |
+|---------|------|---------|
+| **Overview** | `/dashboard` | Sources count, conversations, escalations (open, 7d stats) |
+| **Analytics** | `/dashboard/analytics` | KPIs, charts, top cited sources (Pro/Business) |
+| **Sources** | `/dashboard/sources` | Add website, FAQ, or upload documents; manage and delete sources |
+| **Conversations** | `/dashboard/conversations` | Browse chats, open detail, reply to visitors |
+| **Escalations** | `/dashboard/escalations` | Open/closed, claim, priority, close, view conversation |
+| **Settings** | `/dashboard/settings` | Org name, Slack, webhook, owner email, answer mode, domain allowlist, retention, embed code |
+| **Billing** | `/dashboard/billing` | Subscribe, manage plan, Stripe portal |
+| **Evals** | `/dashboard/evals` | Create datasets, run evals, view groundedness and keyword scores |
+
+### 9. **Analytics** (Pro / Business)
+
+- **Key metrics**: Conversations, messages, unique visitors, new/returning, escalations and rate, deflection rate, leads captured, hours saved, avg messages per conversation, avg first response time, avg escalation close time, escalations claimed  
+- **Activity over time** — Line/area chart by day  
+- **Peak hours** — When conversations start (hourly)  
+- **Messages per conversation** — Distribution buckets  
+- **Top escalation reasons** — Horizontal bar chart  
+- **Escalation priority** — Pie chart (normal vs urgent)  
+- **Top unanswered questions** — Questions that led to escalation (improve knowledge base)  
+- **Top cited sources** — Which sources are used most  
+- **Date range** — 7, 14, 30, or 90 days  
+- **Customer analytics** — Shareable link `/analytics/{orgId}?days=7` for stakeholders; embed via iframe  
+
+### 10. **Evals**
+
+- Create **datasets** with questions and expected keywords (comma-separated)  
+- **Run evals** — Score groundedness (answer based on sources) and keyword presence  
+- Use results to improve knowledge base and prompt tuning  
+
+### 11. **Billing & Subscription Plans**
+
+| Tier | Price | Limits | Notes |
+|------|-------|--------|-------|
+| **None** | — | No access until subscribed | New signups start here; must subscribe to use product |
+| **Starter** | $2/mo | 1 org, 3 sources, 500 conversations/month | 14-day trial, card required |
+| **Pro** | $50/mo or $500/yr | Unlimited sources & conversations | 14-day trial, no card; full analytics, webhooks, domain allowlist, retention |
+| **Business** | Custom | Multiple orgs, SSO, SLA | Contact for pricing |
+
+- **Starter trial**: Card required; no charge until trial ends.  
+- **Pro trial**: No card; 14 days full access; after trial, access revoked until subscription.  
+- **Billing**: Stripe Checkout, Customer Portal; plan sync after checkout and Pro trial.  
+
+### 12. **Settings & Configuration**
+
+- **Organization name** — Display name  
+- **Slack webhook URL** — Per-org escalation alerts  
+- **Webhook URL** (Pro/Business) — Zapier, Zendesk, etc.  
+- **Owner email** — Escalation notifications (SMTP)  
+- **Answer mode** (Pro/Business) — Strict or Flexible  
+- **Allowed domains** (Pro/Business) — Restrict widget to specific origins; empty = allow all  
+- **Conversation retention (days)** (Pro/Business) — Auto-delete old conversations; 0 = keep forever  
+- **Embed code** — Iframe + resize script for your site (shown when plan is Starter or above)  
+- **Customer analytics link** — Shareable stats page (shown when plan is Starter or above)  
+
+### 13. **Security & Reliability**
+
+- Org-scoped data — each business sees only its own data  
+- Rate limiting to reduce abuse  
+- CORS configured for production domains  
+- **Domain allowlist** (Pro/Business) — Restrict widget to approved origins  
+- **PII redaction** — Redact PII in stored messages  
+- ChromaDB Cloud (optional) — Persistent knowledge base across deploys  
+
+### 14. **Multi-Tenant / Multi-Organization**
 
 - Each business (organization) has its own:  
   - Knowledge base  
   - Conversations  
   - Escalations  
   - Settings  
+- **Organization switcher** in dashboard sidebar  
 - Ideal for agencies or SaaS platforms serving multiple clients  
 
-### 8. **Dashboard & Analytics**
+### 15. **Landing & In-App Chat**
 
-| Section | Purpose |
-|---------|---------|
-| **Overview** | Conversation counts, escalations, trends |
-| **Sources** | Add, manage, and remove knowledge sources |
-| **Conversations** | Browse all chats and reply to visitors |
-| **Escalations** | Open and closed escalations, contact info, “New” badge |
-| **Settings** | Organization name, Slack webhook, owner email, embed widget code |
-| **Evals** | Test and score the chatbot’s answers (optional) |
+- **Floating chat button** — Site-wide floating button (bottom-right) that opens the chat panel; available on all pages  
+- **“Ask about our product”** — Inline chat section on the homepage for product questions  
+- **Product & dashboard docs** — Upload `PRODUCT_OVERVIEW_FOR_CHATBOT.md` and `DASHBOARD_NAVIGATION_FOR_CHATBOT.md` as sources so the chatbot can answer product and navigation questions  
 
-### 9. **Security & Reliability**
+---
 
-- Org-scoped data — each business sees only its own data  
-- Rate limiting to reduce abuse  
-- CORS configured for production domains  
-- Cloud knowledge base (ChromaDB Cloud) keeps your index across deployments  
+## Plan Enforcement
+
+| Feature | None | Starter | Pro / Business |
+|---------|------|---------|----------------|
+| Sources | — | 3 | Unlimited |
+| Conversations/month | — | 500 | Unlimited |
+| Overview, Sources, Conversations, Escalations | — | ✓ | ✓ |
+| Analytics | — | ✓ | ✓ |
+| Embed code, analytics link | — | ✓ | ✓ |
+| Webhooks (Zapier, etc.) | — | — | ✓ |
+| Domain allowlist | — | — | ✓ |
+| Data retention | — | — | ✓ |
+| Answer mode (strict/flexible) | — | ✓ | ✓ |
 
 ---
 
@@ -121,13 +207,14 @@ When visitors need a person:
 - **Consistent answers** — Everyone gets the same information from your docs  
 - **Reduced response time** — AI answers in seconds  
 - **Clear handoff** — Escalations include context and contact info  
-- **One place to manage** — Dashboard for conversations, escalations, and settings  
+- **One place to manage** — Dashboard for conversations, escalations, settings, analytics  
+- **Domain allowlist & retention** — Control where the widget runs and how long data is kept  
 
 ### For Agencies & SaaS
 
 - **Multi-tenant** — One product, many client organizations  
 - **White-label ready** — Embed the widget on any client site  
-- **Per-org configuration** — Each client has its own knowledge base and notifications  
+- **Per-org configuration** — Each client has its own knowledge base, notifications, and settings  
 
 ### For E‑commerce & Portfolios
 
@@ -145,27 +232,31 @@ When visitors need a person:
 4. **Lead qualification** — Answer pre-sales questions and capture contacts on escalation  
 5. **Portfolio / professional sites** — Explain your work and expertise  
 6. **Documentation sites** — Answer questions from technical docs  
+7. **Landing-page chat** — Let visitors ask about your product; index product and dashboard docs  
 
 ---
 
 ## Getting Started (For Business Owners)
 
 1. **Sign up** — Create an account and organization  
-2. **Add sources** — Upload documents, add website URLs, or create FAQ entries  
-3. **Wait for indexing** — Sources move from “processing” to “ready”  
-4. **Configure notifications** — Set owner email and Slack webhook in Settings  
-5. **Embed the widget** — Copy the snippet from Settings and paste it on your site  
-6. **Test** — Ask questions in the widget and verify escalations  
-7. **Monitor** — Use the dashboard to reply to visitors and review escalations  
+2. **Subscribe** — Go to Billing; subscribe to Starter (card) or start Pro trial (no card)  
+3. **Add sources** — Upload documents, add website URLs, or create FAQ entries in Sources  
+4. **Wait for indexing** — Sources move from “processing” to “ready”  
+5. **Configure notifications** — Set owner email and Slack webhook in Settings  
+6. **Embed the widget** — Copy the snippet from Settings and paste it on your site  
+7. **Test** — Ask questions in the widget and verify escalations  
+8. **Monitor** — Use the dashboard to reply to visitors, review escalations, and check analytics  
 
 ---
 
 ## Support & Integration
 
-- **Slack** — Escalation alerts and links to conversations  
+- **Slack** — Escalation alerts and links to conversations (per-org webhook)  
 - **Email** — Escalation notifications to your inbox (SMTP)  
+- **Webhooks** (Pro/Business) — POST `escalation.created` to Zapier, Zendesk, etc.  
 - **Embeddable widget** — Works on most websites with a simple iframe snippet  
 - **API** — REST API for custom integrations  
+- **Contact** — sabhisheksagar200@gmail.com, +1 (203) 224-0522 (for Business/custom plans)  
 
 ---
 
@@ -177,7 +268,8 @@ SupportCopilot gives you an AI assistant that:
 - Cites sources  
 - Escalates to you when needed  
 - Lets you reply directly in the chat  
-- Notifies you by Slack and email  
-- Runs 24/7 and grows with your traffic  
+- Notifies you by Slack, email, and webhooks  
+- Runs 24/7 and scales with your traffic  
+- Supports billing (Starter, Pro, Business), analytics (Pro+), and advanced settings (domain allowlist, retention, strict/flexible answer mode)  
 
 You keep control: your content, your notifications, and your replies. The AI handles the repetitive questions; you handle the ones that need a human touch.

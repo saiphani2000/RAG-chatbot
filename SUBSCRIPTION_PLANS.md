@@ -31,7 +31,7 @@ This document outlines the pricing strategy behind SupportCopilot’s tiers and 
 
 ### 3. **Business (Custom) — Scaling ACV**
 - **For whom:** Multiple orgs, compliance, SSO, SLA, dedicated support.
-- **Motion:** Contact-driven (phone + email). Your Contact section supports this with +1 (857) 395-9451.
+- **Motion:** Contact-driven (phone + email). Your Contact section supports this with +1 (203) 224-0522.
 - **Pricing:** Custom quotes let you capture value from larger deals without confusing the main pricing page.
 
 ---
