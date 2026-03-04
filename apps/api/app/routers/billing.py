@@ -113,56 +113,102 @@ def get_subscription_status(
     return result
 
 
+def _apply_subscription_to_org(org: Organization, sub: object, current_plan: str, session: Session, org_id: str) -> dict:
+    """Helper: given a Stripe subscription object, update org plan in DB and return result dict."""
+    items = sub.get("items", {}).get("data", [])
+    price_id = items[0]["price"]["id"] if items else None
+    synced_plan = _price_id_to_plan(price_id)
+
+    changed = synced_plan != current_plan or not getattr(org, "stripe_customer_id", None)
+    if changed:
+        org.plan = synced_plan
+        # Save customer_id if we got it from subscription
+        customer = sub.get("customer")
+        if customer and not getattr(org, "stripe_customer_id", None):
+            org.stripe_customer_id = customer
+        if synced_plan != PLAN_PRO:
+            org.trial_ends_at = None
+        session.add(org)
+        session.commit()
+        logger.info("sync-plan: healed org %s from %s → %s (stripe_status=%s)", org_id, current_plan, synced_plan, sub.status)
+
+    return {
+        "plan": synced_plan,
+        "synced": changed,
+        "stripe_status": sub.status,
+    }
+
+
 @router.post("/sync-plan")
 def sync_plan(
     req: StartProTrialRequest,  # reuse {org_id} model
     session: Session = Depends(get_session_dep),
 ):
     """
-    Auto-heal: look up the org's Stripe customer, find any active/trialing subscription,
-    and write the correct plan back to the DB.
-    Called on billing page load so the plan is always in sync — no webhook required.
-    Returns the (possibly updated) plan.
+    Auto-heal: find any active/trialing Stripe subscription for this org and write the correct
+    plan to the DB. Works even when stripe_customer_id is missing (searches by subscription metadata).
+    Called on every billing page load and useOrg init — no webhook required.
     """
+    if not settings.stripe_secret_key:
+        return {"plan": "none", "synced": False}
+
     org = session.get(Organization, req.org_id)
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
 
     current_plan = (getattr(org, "plan", PLAN_NONE) or PLAN_NONE).lower()
-
-    # If no Stripe key or no customer on file, nothing to sync
     customer_id = getattr(org, "stripe_customer_id", None)
-    if not settings.stripe_secret_key or not customer_id:
-        return {"plan": current_plan, "synced": False}
 
-    sub = _get_active_subscription(customer_id)
-
-    if sub:
-        items = sub.get("items", {}).get("data", [])
-        price_id = items[0]["price"]["id"] if items else None
-        synced_plan = _price_id_to_plan(price_id)
-
-        if synced_plan != current_plan:
-            org.plan = synced_plan
-            # Clear any lingering no-card trial fields
-            if synced_plan != PLAN_PRO:
-                org.trial_ends_at = None
-            session.add(org)
-            session.commit()
-            logger.info("sync-plan: healed org %s from %s → %s", req.org_id, current_plan, synced_plan)
-
-        return {
-            "plan": synced_plan,
-            "synced": synced_plan != current_plan,
-            "stripe_status": sub.status,
-        }
-    else:
-        # No active subscription in Stripe — if DB says paid, downgrade
-        if current_plan not in (PLAN_NONE,):
-            # Don't auto-downgrade paid plans here; let the webhook handle that
-            # to avoid accidentally downgrading mid-billing-cycle
-            pass
+    # Path 1: we have the Stripe customer ID — look up directly
+    if customer_id:
+        sub = _get_active_subscription(customer_id)
+        if sub:
+            return _apply_subscription_to_org(org, sub, current_plan, session, req.org_id)
         return {"plan": current_plan, "synced": False, "stripe_status": None}
+
+    # Path 2: no customer ID yet — search by org_id in subscription metadata
+    # (subscriptions created after this fix will have metadata.org_id set)
+    try:
+        results = stripe.Subscription.search(
+            query=f"metadata['org_id']:'{req.org_id}'",
+            limit=5,
+        )
+        for sub in results.data:
+            if sub.status in ("active", "trialing", "past_due"):
+                return _apply_subscription_to_org(org, sub, current_plan, session, req.org_id)
+    except stripe.error.StripeError as e:
+        logger.warning("sync-plan subscription search failed for org %s: %s", req.org_id, e)
+
+    # Path 3: search completed checkout sessions by client_reference_id (our org_id)
+    # This covers the case where the user already paid but the subscription has no metadata
+    # (checkouts before the metadata fix) and stripe_customer_id was never saved.
+    try:
+        sessions = stripe.checkout.Session.list(limit=10)
+        for cs in sessions.auto_paging_iter():
+            if cs.get("client_reference_id") != req.org_id:
+                continue
+            if cs.get("status") != "complete":
+                continue
+            # Found a completed checkout for this org — get its subscription
+            sub_id = cs.get("subscription")
+            customer = cs.get("customer")
+            if not sub_id:
+                continue
+            try:
+                sub = stripe.Subscription.retrieve(sub_id)
+                if sub.status in ("active", "trialing", "past_due"):
+                    # Save customer_id now so future lookups use Path 1
+                    if customer and not getattr(org, "stripe_customer_id", None):
+                        org.stripe_customer_id = customer
+                        session.add(org)
+                        session.commit()
+                    return _apply_subscription_to_org(org, sub, current_plan, session, req.org_id)
+            except stripe.error.StripeError:
+                continue
+    except stripe.error.StripeError as e:
+        logger.warning("sync-plan checkout session search failed for org %s: %s", req.org_id, e)
+
+    return {"plan": current_plan, "synced": False, "stripe_status": None}
 
 
 @router.post("/verify-checkout")
@@ -272,10 +318,13 @@ def create_checkout_session(
             "cancel_url": req.cancel_url,
             "client_reference_id": req.org_id,
             "metadata": {"org_id": req.org_id},
+            # Always tag the subscription with org_id so sync-plan can find it
+            # even when the webhook never fires and stripe_customer_id is missing.
+            "subscription_data": {"metadata": {"org_id": req.org_id}},
         }
-        # 14-day free trial for Starter
+        # 14-day free trial for Starter — merge with subscription_data already set above
         if req.plan == "starter" or price_id == settings.stripe_price_starter:
-            kwargs["subscription_data"] = {"trial_period_days": 14}
+            kwargs["subscription_data"]["trial_period_days"] = 14
         if getattr(org, "stripe_customer_id", None):
             kwargs["customer"] = org.stripe_customer_id
         elif req.customer_email:
