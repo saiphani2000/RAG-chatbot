@@ -39,18 +39,36 @@ export default function BillingPage() {
   const fetchStatus = useCallback(async () => {
     if (!orgId) return;
     try {
+      // Step 1: sync-plan — auto-heals DB from Stripe if plan is out of sync.
+      // This fixes the case where webhook never fired but Stripe has an active subscription.
+      let syncedPlan: string | null = null;
+      try {
+        const sync = await api<{ plan: string; synced: boolean }>(
+          `/billing/sync-plan`,
+          { method: "POST", body: JSON.stringify({ org_id: orgId }) }
+        );
+        if (sync.plan && sync.plan !== "none") {
+          syncedPlan = sync.plan;
+          setPlan(sync.plan);
+          if (sync.synced) refetchOrg?.(); // update layout banner
+        }
+      } catch {
+        // sync-plan is best-effort — Stripe may not be configured
+      }
+
+      // Step 2: read org from DB (now up to date after sync-plan)
       const org = await api<{ id: string; name: string; plan: string; trial_ends_at?: string }>(
         `/organizations/${orgId}`
       );
       const p = org.plan || "none";
 
-      // Use functional update: never overwrite an optimistic non-"none" plan with "none".
-      // The DB returns "none" until the Stripe webhook fires — we don't want to race against
-      // the optimistic plan set from the ?plan= URL param on the success redirect.
+      // Never overwrite an optimistic/synced non-"none" plan with "none" from a stale DB read
       setPlan((current) => (p === "none" && current !== "none" ? current : p));
 
-      // Fetch Stripe subscription details when we have (or expect) a paid plan
-      if (p !== "none") {
+      const effectivePlan = syncedPlan || p;
+
+      // Step 3: fetch Stripe subscription details for the UI status card
+      if (effectivePlan !== "none") {
         try {
           const sub = await api<SubStatus>(`/billing/subscription-status/${orgId}`);
           setSubStatus(sub);
@@ -63,7 +81,7 @@ export default function BillingPage() {
     } catch {
       // network error — leave plan as-is so we don't flash "None"
     }
-  }, [orgId]);
+  }, [orgId, refetchOrg]);
 
   useEffect(() => {
     fetchStatus();

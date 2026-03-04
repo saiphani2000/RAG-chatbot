@@ -113,6 +113,58 @@ def get_subscription_status(
     return result
 
 
+@router.post("/sync-plan")
+def sync_plan(
+    req: StartProTrialRequest,  # reuse {org_id} model
+    session: Session = Depends(get_session_dep),
+):
+    """
+    Auto-heal: look up the org's Stripe customer, find any active/trialing subscription,
+    and write the correct plan back to the DB.
+    Called on billing page load so the plan is always in sync — no webhook required.
+    Returns the (possibly updated) plan.
+    """
+    org = session.get(Organization, req.org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    current_plan = (getattr(org, "plan", PLAN_NONE) or PLAN_NONE).lower()
+
+    # If no Stripe key or no customer on file, nothing to sync
+    customer_id = getattr(org, "stripe_customer_id", None)
+    if not settings.stripe_secret_key or not customer_id:
+        return {"plan": current_plan, "synced": False}
+
+    sub = _get_active_subscription(customer_id)
+
+    if sub:
+        items = sub.get("items", {}).get("data", [])
+        price_id = items[0]["price"]["id"] if items else None
+        synced_plan = _price_id_to_plan(price_id)
+
+        if synced_plan != current_plan:
+            org.plan = synced_plan
+            # Clear any lingering no-card trial fields
+            if synced_plan != PLAN_PRO:
+                org.trial_ends_at = None
+            session.add(org)
+            session.commit()
+            logger.info("sync-plan: healed org %s from %s → %s", req.org_id, current_plan, synced_plan)
+
+        return {
+            "plan": synced_plan,
+            "synced": synced_plan != current_plan,
+            "stripe_status": sub.status,
+        }
+    else:
+        # No active subscription in Stripe — if DB says paid, downgrade
+        if current_plan not in (PLAN_NONE,):
+            # Don't auto-downgrade paid plans here; let the webhook handle that
+            # to avoid accidentally downgrading mid-billing-cycle
+            pass
+        return {"plan": current_plan, "synced": False, "stripe_status": None}
+
+
 @router.post("/verify-checkout")
 def verify_checkout(
     req: VerifyCheckoutRequest,
