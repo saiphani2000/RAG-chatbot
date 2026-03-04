@@ -247,13 +247,21 @@ export default function BillingPage() {
     setShowCancelConfirm(false);
     try {
       const data = await post("/billing/cancel-subscription", { org_id: orgId }, "cancel");
-      setSuccessMsg(
-        data.cancel_at
-          ? `Subscription cancelled. You'll have access until ${fmt(data.cancel_at)}.`
-          : "Subscription cancellation scheduled."
-      );
-      await fetchStatus();
-      refetchOrg?.();
+      if (data.immediate) {
+        // Trial was cancelled immediately — drop to none right away
+        setPlan("none");
+        setSubStatus(null);
+        setSuccessMsg("Trial cancelled. You have not been charged.");
+        refetchOrg?.();
+      } else {
+        setSuccessMsg(
+          data.cancel_at
+            ? `Subscription cancelled. You'll have access until ${fmt(data.cancel_at)}.`
+            : "Subscription cancellation scheduled."
+        );
+        await fetchStatus();
+        refetchOrg?.();
+      }
     } catch (e: unknown) {
       setError((e as Error).message || "Failed to cancel subscription");
     }

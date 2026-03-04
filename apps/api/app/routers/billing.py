@@ -77,6 +77,68 @@ def _get_active_subscription(customer_id: str) -> Optional[object]:
     return None
 
 
+def _find_subscription_for_org(org: "Organization", db_session: "Session", org_id: str) -> Optional[object]:
+    """
+    Find the active Stripe subscription for an org using multiple strategies:
+    1. By stripe_customer_id (fast path — most common after first successful sync)
+    2. By subscription metadata['org_id'] (for subscriptions created after the metadata fix)
+    3. By checkout session client_reference_id (for legacy checkouts with no metadata/customer saved)
+    Saves stripe_customer_id back to DB whenever it's found, so future calls use Path 1.
+    """
+    customer_id = getattr(org, "stripe_customer_id", None)
+
+    # Path 1: we have the Stripe customer ID
+    if customer_id:
+        sub = _get_active_subscription(customer_id)
+        if sub:
+            return sub
+
+    # Path 2: search by subscription metadata org_id
+    try:
+        results = stripe.Subscription.search(
+            query=f"metadata['org_id']:'{org_id}'",
+            limit=5,
+        )
+        for sub in results.data:
+            if sub.status in ("active", "trialing", "past_due"):
+                # Persist customer_id for future lookups
+                customer = sub.get("customer")
+                if customer and not customer_id:
+                    org.stripe_customer_id = customer
+                    db_session.add(org)
+                    db_session.commit()
+                return sub
+    except stripe.error.StripeError as e:
+        logger.warning("Subscription metadata search failed for org %s: %s", org_id, e)
+
+    # Path 3: scan recent checkout sessions by client_reference_id (legacy/fallback)
+    try:
+        sessions = stripe.checkout.Session.list(limit=20)
+        for cs in sessions.auto_paging_iter():
+            if cs.get("client_reference_id") != org_id:
+                continue
+            if cs.get("status") != "complete":
+                continue
+            sub_id = cs.get("subscription")
+            if not sub_id:
+                continue
+            try:
+                sub = stripe.Subscription.retrieve(sub_id)
+                if sub.status in ("active", "trialing", "past_due"):
+                    customer = cs.get("customer")
+                    if customer and not getattr(org, "stripe_customer_id", None):
+                        org.stripe_customer_id = customer
+                        db_session.add(org)
+                        db_session.commit()
+                    return sub
+            except stripe.error.StripeError:
+                continue
+    except stripe.error.StripeError as e:
+        logger.warning("Checkout session search failed for org %s: %s", org_id, e)
+
+    return None
+
+
 @router.get("/subscription-status/{org_id}")
 def get_subscription_status(
     org_id: str,
@@ -146,7 +208,7 @@ def sync_plan(
 ):
     """
     Auto-heal: find any active/trialing Stripe subscription for this org and write the correct
-    plan to the DB. Works even when stripe_customer_id is missing (searches by subscription metadata).
+    plan to the DB. Works even when stripe_customer_id is missing.
     Called on every billing page load and useOrg init — no webhook required.
     """
     if not settings.stripe_secret_key:
@@ -157,56 +219,10 @@ def sync_plan(
         raise HTTPException(status_code=404, detail="Organization not found")
 
     current_plan = (getattr(org, "plan", PLAN_NONE) or PLAN_NONE).lower()
-    customer_id = getattr(org, "stripe_customer_id", None)
 
-    # Path 1: we have the Stripe customer ID — look up directly
-    if customer_id:
-        sub = _get_active_subscription(customer_id)
-        if sub:
-            return _apply_subscription_to_org(org, sub, current_plan, session, req.org_id)
-        return {"plan": current_plan, "synced": False, "stripe_status": None}
-
-    # Path 2: no customer ID yet — search by org_id in subscription metadata
-    # (subscriptions created after this fix will have metadata.org_id set)
-    try:
-        results = stripe.Subscription.search(
-            query=f"metadata['org_id']:'{req.org_id}'",
-            limit=5,
-        )
-        for sub in results.data:
-            if sub.status in ("active", "trialing", "past_due"):
-                return _apply_subscription_to_org(org, sub, current_plan, session, req.org_id)
-    except stripe.error.StripeError as e:
-        logger.warning("sync-plan subscription search failed for org %s: %s", req.org_id, e)
-
-    # Path 3: search completed checkout sessions by client_reference_id (our org_id)
-    # This covers the case where the user already paid but the subscription has no metadata
-    # (checkouts before the metadata fix) and stripe_customer_id was never saved.
-    try:
-        sessions = stripe.checkout.Session.list(limit=10)
-        for cs in sessions.auto_paging_iter():
-            if cs.get("client_reference_id") != req.org_id:
-                continue
-            if cs.get("status") != "complete":
-                continue
-            # Found a completed checkout for this org — get its subscription
-            sub_id = cs.get("subscription")
-            customer = cs.get("customer")
-            if not sub_id:
-                continue
-            try:
-                sub = stripe.Subscription.retrieve(sub_id)
-                if sub.status in ("active", "trialing", "past_due"):
-                    # Save customer_id now so future lookups use Path 1
-                    if customer and not getattr(org, "stripe_customer_id", None):
-                        org.stripe_customer_id = customer
-                        session.add(org)
-                        session.commit()
-                    return _apply_subscription_to_org(org, sub, current_plan, session, req.org_id)
-            except stripe.error.StripeError:
-                continue
-    except stripe.error.StripeError as e:
-        logger.warning("sync-plan checkout session search failed for org %s: %s", req.org_id, e)
+    sub = _find_subscription_for_org(org, session, req.org_id)
+    if sub:
+        return _apply_subscription_to_org(org, sub, current_plan, session, req.org_id)
 
     return {"plan": current_plan, "synced": False, "stripe_status": None}
 
@@ -396,9 +412,10 @@ def cancel_subscription(
     session: Session = Depends(get_session_dep),
 ):
     """
-    Cancel the org's active Stripe subscription at the end of the current billing period.
-    The org retains access until the period ends, then the webhook downgrades plan to 'none'.
-    Returns the date access will end (current_period_end).
+    Cancel the org's active Stripe subscription.
+    - For active (paid) subscriptions: cancels at end of billing period so user keeps access.
+    - For trialing subscriptions: cancels immediately (no charge will ever be made).
+    Works even when stripe_customer_id is missing on the org (uses fallback subscription search).
     """
     if not settings.stripe_secret_key:
         raise HTTPException(status_code=503, detail="Billing is not configured")
@@ -407,45 +424,57 @@ def cancel_subscription(
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
 
-    customer_id = getattr(org, "stripe_customer_id", None)
-    if not customer_id:
-        raise HTTPException(
-            status_code=400,
-            detail="No Stripe customer found for this organization.",
-        )
-
-    sub = _get_active_subscription(customer_id)
+    # Find the subscription via any available method
+    sub = _find_subscription_for_org(org, session, req.org_id)
     if not sub:
         raise HTTPException(
             status_code=400,
-            detail="No active subscription found to cancel.",
+            detail="No active subscription found. If you just subscribed, wait a moment and try again.",
         )
 
-    if sub.cancel_at_period_end:
-        # Already scheduled for cancellation
+    is_trialing = sub.status == "trialing"
+
+    # Already scheduled for cancellation
+    if sub.cancel_at_period_end and not is_trialing:
         cancel_date = datetime.utcfromtimestamp(sub.current_period_end).isoformat() if sub.current_period_end else None
         return {
             "message": "Subscription is already scheduled to cancel.",
             "cancel_at": cancel_date,
             "current_period_end": cancel_date,
+            "immediate": False,
         }
 
     try:
-        updated_sub = stripe.Subscription.modify(
-            sub.id,
-            cancel_at_period_end=True,
-        )
-        cancel_date = (
-            datetime.utcfromtimestamp(updated_sub.current_period_end).isoformat()
-            if updated_sub.current_period_end
-            else None
-        )
-        logger.info("Scheduled cancellation for org %s subscription %s, ends %s", req.org_id, sub.id, cancel_date)
-        return {
-            "message": "Subscription will be cancelled at the end of the billing period.",
-            "cancel_at": cancel_date,
-            "current_period_end": cancel_date,
-        }
+        if is_trialing:
+            # Cancel immediately — trial never converts to paid, user loses access now
+            stripe.Subscription.cancel(sub.id)
+            # Update org plan to none immediately
+            org.plan = PLAN_NONE
+            org.trial_ends_at = None
+            session.add(org)
+            session.commit()
+            logger.info("Immediately cancelled trialing subscription for org %s", req.org_id)
+            return {
+                "message": "Trial cancelled. You will not be charged.",
+                "cancel_at": None,
+                "current_period_end": None,
+                "immediate": True,
+            }
+        else:
+            # Cancel at period end — user keeps access until billing cycle ends
+            updated_sub = stripe.Subscription.modify(sub.id, cancel_at_period_end=True)
+            cancel_date = (
+                datetime.utcfromtimestamp(updated_sub.current_period_end).isoformat()
+                if updated_sub.current_period_end
+                else None
+            )
+            logger.info("Scheduled cancellation for org %s sub %s, ends %s", req.org_id, sub.id, cancel_date)
+            return {
+                "message": "Subscription will be cancelled at the end of the billing period.",
+                "cancel_at": cancel_date,
+                "current_period_end": cancel_date,
+                "immediate": False,
+            }
     except stripe.error.StripeError as e:
         logger.exception("Stripe cancel error: %s", e)
         raise HTTPException(status_code=400, detail=str(e))
@@ -466,11 +495,7 @@ def reactivate_subscription(
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
 
-    customer_id = getattr(org, "stripe_customer_id", None)
-    if not customer_id:
-        raise HTTPException(status_code=400, detail="No Stripe customer found.")
-
-    sub = _get_active_subscription(customer_id)
+    sub = _find_subscription_for_org(org, session, req.org_id)
     if not sub:
         raise HTTPException(status_code=400, detail="No active subscription found.")
 
