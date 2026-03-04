@@ -54,6 +54,25 @@ class VerifyCheckoutRequest(BaseModel):
     session_id: str  # Stripe checkout session ID from success URL
 
 
+def _ts(val) -> Optional[str]:
+    """Safely convert a Stripe Unix timestamp to ISO string, or None."""
+    try:
+        if val is None:
+            return None
+        return datetime.utcfromtimestamp(int(val)).isoformat()
+    except (TypeError, ValueError, AttributeError):
+        return None
+
+
+def _sget(obj, key, default=None):
+    """Safely get a field from a Stripe object using .get() to avoid AttributeError in SDK v5+."""
+    try:
+        v = obj.get(key)
+        return default if v is None else v
+    except Exception:
+        return default
+
+
 def _price_id_to_plan(price_id: str | None) -> str:
     """Map Stripe price ID to plan name."""
     if not price_id:
@@ -70,7 +89,7 @@ def _get_active_subscription(customer_id: str) -> Optional[object]:
     try:
         subs = stripe.Subscription.list(customer=customer_id, status="all", limit=10)
         for sub in subs.auto_paging_iter():
-            if sub.status in ("active", "trialing", "past_due"):
+            if _sget(sub, "status") in ("active", "trialing", "past_due"):
                 return sub
     except stripe.error.StripeError as e:
         logger.warning("Could not list subscriptions for customer %s: %s", customer_id, e)
@@ -100,9 +119,9 @@ def _find_subscription_for_org(org: "Organization", db_session: "Session", org_i
             limit=5,
         )
         for sub in results.data:
-            if sub.status in ("active", "trialing", "past_due"):
+            if _sget(sub, "status") in ("active", "trialing", "past_due"):
                 # Persist customer_id for future lookups
-                customer = sub.get("customer")
+                customer = _sget(sub, "customer")
                 if customer and not customer_id:
                     org.stripe_customer_id = customer
                     db_session.add(org)
@@ -124,7 +143,7 @@ def _find_subscription_for_org(org: "Organization", db_session: "Session", org_i
                 continue
             try:
                 sub = stripe.Subscription.retrieve(sub_id)
-                if sub.status in ("active", "trialing", "past_due"):
+                if _sget(sub, "status") in ("active", "trialing", "past_due"):
                     customer = cs.get("customer")
                     if customer and not getattr(org, "stripe_customer_id", None):
                         org.stripe_customer_id = customer
@@ -167,10 +186,10 @@ def get_subscription_status(
 
     sub = _get_active_subscription(customer_id)
     if sub:
-        result["stripe_status"] = sub.status
-        result["current_period_end"] = datetime.utcfromtimestamp(sub.current_period_end).isoformat() if sub.current_period_end else None
-        result["cancel_at_period_end"] = bool(sub.cancel_at_period_end)
-        result["cancel_at"] = datetime.utcfromtimestamp(sub.cancel_at).isoformat() if sub.cancel_at else None
+        result["stripe_status"] = _sget(sub, "status")
+        result["current_period_end"] = _ts(_sget(sub, "current_period_end"))
+        result["cancel_at_period_end"] = bool(_sget(sub, "cancel_at_period_end", False))
+        result["cancel_at"] = _ts(_sget(sub, "cancel_at"))
 
     return result
 
@@ -192,12 +211,12 @@ def _apply_subscription_to_org(org: Organization, sub: object, current_plan: str
             org.trial_ends_at = None
         session.add(org)
         session.commit()
-        logger.info("sync-plan: healed org %s from %s → %s (stripe_status=%s)", org_id, current_plan, synced_plan, sub.status)
+        logger.info("sync-plan: healed org %s from %s → %s (stripe_status=%s)", org_id, current_plan, synced_plan, _sget(sub, "status"))
 
     return {
         "plan": synced_plan,
         "synced": changed,
-        "stripe_status": sub.status,
+        "stripe_status": _sget(sub, "status"),
     }
 
 
@@ -432,11 +451,11 @@ def cancel_subscription(
             detail="No active subscription found. If you just subscribed, wait a moment and try again.",
         )
 
-    is_trialing = sub.status == "trialing"
+    is_trialing = _sget(sub, "status") == "trialing"
 
     # Already scheduled for cancellation
-    if sub.cancel_at_period_end and not is_trialing:
-        cancel_date = datetime.utcfromtimestamp(sub.current_period_end).isoformat() if sub.current_period_end else None
+    if _sget(sub, "cancel_at_period_end") and not is_trialing:
+        cancel_date = _ts(_sget(sub, "current_period_end"))
         return {
             "message": "Subscription is already scheduled to cancel.",
             "cancel_at": cancel_date,
@@ -447,7 +466,7 @@ def cancel_subscription(
     try:
         if is_trialing:
             # Cancel immediately — trial never converts to paid, user loses access now
-            stripe.Subscription.cancel(sub.id)
+            stripe.Subscription.cancel(_sget(sub, "id"))
             # Update org plan to none immediately
             org.plan = PLAN_NONE
             org.trial_ends_at = None
@@ -462,13 +481,9 @@ def cancel_subscription(
             }
         else:
             # Cancel at period end — user keeps access until billing cycle ends
-            updated_sub = stripe.Subscription.modify(sub.id, cancel_at_period_end=True)
-            cancel_date = (
-                datetime.utcfromtimestamp(updated_sub.current_period_end).isoformat()
-                if updated_sub.current_period_end
-                else None
-            )
-            logger.info("Scheduled cancellation for org %s sub %s, ends %s", req.org_id, sub.id, cancel_date)
+            updated_sub = stripe.Subscription.modify(_sget(sub, "id"), cancel_at_period_end=True)
+            cancel_date = _ts(_sget(updated_sub, "current_period_end"))
+            logger.info("Scheduled cancellation for org %s sub %s, ends %s", req.org_id, _sget(sub, "id"), cancel_date)
             return {
                 "message": "Subscription will be cancelled at the end of the billing period.",
                 "cancel_at": cancel_date,
@@ -499,11 +514,11 @@ def reactivate_subscription(
     if not sub:
         raise HTTPException(status_code=400, detail="No active subscription found.")
 
-    if not sub.cancel_at_period_end:
+    if not _sget(sub, "cancel_at_period_end"):
         return {"message": "Subscription is not scheduled to cancel. No action needed."}
 
     try:
-        stripe.Subscription.modify(sub.id, cancel_at_period_end=False)
+        stripe.Subscription.modify(_sget(sub, "id"), cancel_at_period_end=False)
         logger.info("Reactivated subscription for org %s", req.org_id)
         return {"message": "Subscription reactivated successfully."}
     except stripe.error.StripeError as e:
