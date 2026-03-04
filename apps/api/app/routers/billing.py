@@ -23,6 +23,21 @@ if settings.stripe_secret_key:
     stripe.api_key = settings.stripe_secret_key
 
 
+class StripeModeMismatchError(Exception):
+    """Raised when a Stripe ID (e.g. customer) exists in the other mode (test vs live)."""
+
+
+def _is_stripe_mode_mismatch(exc: BaseException) -> bool:
+    """True if Stripe error says the object exists in live mode but test key was used (or vice versa)."""
+    msg = str(exc).lower()
+    return (
+        "similar object exists in live mode" in msg
+        or "similar object exists in test mode" in msg
+        or "but a test mode key was used" in msg
+        or "but a live mode key was used" in msg
+    )
+
+
 class CreateCheckoutRequest(BaseModel):
     org_id: str
     price_id: Optional[str] = None
@@ -85,12 +100,18 @@ def _price_id_to_plan(price_id: str | None) -> str:
 
 
 def _get_active_subscription(customer_id: str) -> Optional[object]:
-    """Return the first active/trialing Stripe subscription for a customer, or None."""
+    """Return the first active/trialing Stripe subscription for a customer, or None.
+    Raises StripeModeMismatchError if the customer exists in the other Stripe mode (test vs live).
+    """
     try:
         subs = stripe.Subscription.list(customer=customer_id, status="all", limit=10)
         for sub in subs.auto_paging_iter():
             if _sget(sub, "status") in ("active", "trialing", "past_due"):
                 return sub
+    except stripe.error.InvalidRequestError as e:
+        if _is_stripe_mode_mismatch(e):
+            raise StripeModeMismatchError(str(e)) from e
+        logger.warning("Could not list subscriptions for customer %s: %s", customer_id, e)
     except stripe.error.StripeError as e:
         logger.warning("Could not list subscriptions for customer %s: %s", customer_id, e)
     return None
@@ -108,9 +129,16 @@ def _find_subscription_for_org(org: "Organization", db_session: "Session", org_i
 
     # Path 1: we have the Stripe customer ID
     if customer_id:
-        sub = _get_active_subscription(customer_id)
-        if sub:
-            return sub
+        try:
+            sub = _get_active_subscription(customer_id)
+            if sub:
+                return sub
+        except StripeModeMismatchError:
+            # Stored customer was created in the other Stripe mode (test vs live). Clear and try other paths.
+            logger.info("Clearing stripe_customer_id for org %s (Stripe mode mismatch)", org_id)
+            org.stripe_customer_id = None
+            db_session.add(org)
+            db_session.commit()
 
     # Path 2: search by subscription metadata org_id
     try:
@@ -185,7 +213,14 @@ def get_subscription_status(
     if not customer_id or not settings.stripe_secret_key:
         return result
 
-    sub = _get_active_subscription(customer_id)
+    try:
+        sub = _get_active_subscription(customer_id)
+    except StripeModeMismatchError:
+        org.stripe_customer_id = None
+        session.add(org)
+        session.commit()
+        return result
+
     if sub:
         result["stripe_status"] = _sget(sub, "status")
         result["current_period_end"] = _ts(_sget(sub, "current_period_end"))
@@ -380,7 +415,26 @@ def create_checkout_session(
                 status_code=400,
                 detail="Provide customer_email or ensure org has a Stripe customer (visit Billing first).",
             )
-        checkout = stripe.checkout.Session.create(**kwargs)
+        try:
+            checkout = stripe.checkout.Session.create(**kwargs)
+        except stripe.error.StripeError as e:
+            if "customer" in kwargs and _is_stripe_mode_mismatch(e):
+                # Stored customer was created in the other Stripe mode. Clear it and retry with email.
+                logger.info("Clearing stripe_customer_id for org %s (Stripe mode mismatch), retrying checkout", req.org_id)
+                org.stripe_customer_id = None
+                session.add(org)
+                session.commit()
+                del kwargs["customer"]
+                if req.customer_email and req.customer_email.strip():
+                    kwargs["customer_email"] = req.customer_email.strip()
+                    checkout = stripe.checkout.Session.create(**kwargs)
+                else:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Your billing account was created in a different environment. Please try again — we've reset the link.",
+                    ) from e
+            else:
+                raise
 
         # Mark trial as used if a trial was included
         if is_starter_plan and not trial_already_used:
@@ -586,6 +640,15 @@ def create_portal_session(
         )
         return {"url": portal.url}
     except stripe.error.StripeError as e:
+        if _is_stripe_mode_mismatch(e):
+            org.stripe_customer_id = None
+            session_db.add(org)
+            session_db.commit()
+            logger.info("Cleared stripe_customer_id for org %s (Stripe mode mismatch)", req.org_id)
+            raise HTTPException(
+                status_code=400,
+                detail="Your billing account was created in a different Stripe environment (test vs live). Start a new subscription from the Billing page to link your account.",
+            ) from e
         logger.exception("Stripe portal error: %s", e)
         raise HTTPException(status_code=400, detail=str(e))
 
