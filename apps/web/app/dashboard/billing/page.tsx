@@ -43,9 +43,13 @@ export default function BillingPage() {
         `/organizations/${orgId}`
       );
       const p = org.plan || "none";
-      setPlan(p);
 
-      // Fetch Stripe subscription details when on a paid plan
+      // Use functional update: never overwrite an optimistic non-"none" plan with "none".
+      // The DB returns "none" until the Stripe webhook fires — we don't want to race against
+      // the optimistic plan set from the ?plan= URL param on the success redirect.
+      setPlan((current) => (p === "none" && current !== "none" ? current : p));
+
+      // Fetch Stripe subscription details when we have (or expect) a paid plan
       if (p !== "none") {
         try {
           const sub = await api<SubStatus>(`/billing/subscription-status/${orgId}`);
@@ -57,7 +61,7 @@ export default function BillingPage() {
         setSubStatus(null);
       }
     } catch {
-      setPlan("none");
+      // network error — leave plan as-is so we don't flash "None"
     }
   }, [orgId]);
 
@@ -65,12 +69,14 @@ export default function BillingPage() {
     fetchStatus();
   }, [fetchStatus]);
 
-  // Sync plan from useOrg hook whenever layout-level refetch fires
+  // Sync plan from useOrg hook whenever layout-level refetch fires (only upgrade, never downgrade)
   useEffect(() => {
     if (orgPlan && orgPlan !== "none") {
       setPlan(orgPlan);
+      // Also fetch full subscription status once we know the plan is active
+      fetchStatus();
     }
-  }, [orgPlan]);
+  }, [orgPlan, fetchStatus]);
 
   // After Stripe checkout redirect: optimistic update + extended polling for webhook
   useEffect(() => {
