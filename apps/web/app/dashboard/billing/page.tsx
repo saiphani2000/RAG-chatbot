@@ -27,17 +27,48 @@ export default function BillingPage() {
       .catch(() => setPlan("none"));
   }, [orgId]);
 
-  // After Stripe checkout success: refetch org/plan so layout and billing show updated plan (webhook may be delayed)
+  // Sync plan from useOrg hook whenever it updates (layout-level refetch propagates here)
+  useEffect(() => {
+    if (orgPlan && orgPlan !== "none") {
+      setPlan(orgPlan);
+    }
+  }, [orgPlan]);
+
+  // After Stripe checkout success: show plan optimistically from URL param, then poll DB
+  // until webhook has updated the plan (webhooks can take 5–30s).
   useEffect(() => {
     if (searchParams.get("success") !== "1" || !orgId) return;
-    refetchOrg?.();
-    // Refetch local org details so Current plan and trial_ends_at update
-    api<{ id: string; name: string; plan: string; trial_ends_at?: string }>(`/organizations/${orgId}`)
-      .then((r) => { setPlan(r.plan || "none"); setTrialEndsAt(r.trial_ends_at || null); })
-      .catch(() => {});
-    const t1 = setTimeout(() => { refetchOrg?.(); api<{ plan: string; trial_ends_at?: string }>(`/organizations/${orgId}`).then((r) => { setPlan(r.plan || "none"); setTrialEndsAt(r.trial_ends_at || null); }).catch(() => {}); }, 2000);
-    const t2 = setTimeout(() => { refetchOrg?.(); api<{ plan: string; trial_ends_at?: string }>(`/organizations/${orgId}`).then((r) => { setPlan(r.plan || "none"); setTrialEndsAt(r.trial_ends_at || null); }).catch(() => {}); }, 5000);
-    return () => { clearTimeout(t1); clearTimeout(t2); };
+
+    // Optimistic update: Stripe redirects with ?success=1&plan=starter|pro so we can
+    // show the correct plan immediately without waiting for the webhook.
+    const pendingPlan = searchParams.get("plan");
+    if (pendingPlan && pendingPlan !== "none") {
+      setPlan(pendingPlan);
+      refetchOrg?.();
+    }
+
+    const poll = () => {
+      refetchOrg?.();
+      api<{ id: string; name: string; plan: string; trial_ends_at?: string }>(`/organizations/${orgId}`)
+        .then((r) => {
+          const p = r.plan || "none";
+          if (p !== "none") {
+            setPlan(p);
+            setTrialEndsAt(r.trial_ends_at || null);
+          }
+        })
+        .catch(() => {});
+    };
+
+    // Poll at increasing intervals to catch webhook updates
+    const timers = [
+      setTimeout(poll, 2000),
+      setTimeout(poll, 5000),
+      setTimeout(poll, 10000),
+      setTimeout(poll, 20000),
+      setTimeout(poll, 30000),
+    ];
+    return () => timers.forEach(clearTimeout);
   }, [searchParams, orgId, refetchOrg]);
 
   const openPortal = () => {
@@ -71,7 +102,7 @@ export default function BillingPage() {
       body: JSON.stringify({
         org_id: orgId,
         plan: "starter",
-        success_url: `${origin}/dashboard/billing?success=1`,
+        success_url: `${origin}/dashboard/billing?success=1&plan=starter`,
         cancel_url: `${origin}/dashboard/billing`,
         customer_email: customerEmail,
       }),
@@ -120,7 +151,7 @@ export default function BillingPage() {
       body: JSON.stringify({
         org_id: orgId,
         plan: annual ? "pro_annual" : "pro_monthly",
-        success_url: `${origin}/dashboard/billing?success=1`,
+        success_url: `${origin}/dashboard/billing?success=1&plan=pro`,
         cancel_url: `${origin}/dashboard/billing`,
         customer_email: customerEmail,
       }),
