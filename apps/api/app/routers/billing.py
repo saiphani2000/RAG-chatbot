@@ -1,4 +1,4 @@
-"""Billing: Stripe Checkout, Customer Portal, and webhooks."""
+"""Billing: Stripe Checkout, Customer Portal, webhooks, cancel, and subscription status."""
 
 import logging
 from datetime import datetime, timedelta
@@ -41,6 +41,14 @@ class StartProTrialRequest(BaseModel):
     org_id: str
 
 
+class CancelSubscriptionRequest(BaseModel):
+    org_id: str
+
+
+class CancelTrialRequest(BaseModel):
+    org_id: str
+
+
 def _price_id_to_plan(price_id: str | None) -> str:
     """Map Stripe price ID to plan name."""
     if not price_id:
@@ -52,12 +60,60 @@ def _price_id_to_plan(price_id: str | None) -> str:
     return PLAN_STARTER
 
 
+def _get_active_subscription(customer_id: str) -> Optional[object]:
+    """Return the first active/trialing Stripe subscription for a customer, or None."""
+    try:
+        subs = stripe.Subscription.list(customer=customer_id, status="all", limit=10)
+        for sub in subs.auto_paging_iter():
+            if sub.status in ("active", "trialing", "past_due"):
+                return sub
+    except stripe.error.StripeError as e:
+        logger.warning("Could not list subscriptions for customer %s: %s", customer_id, e)
+    return None
+
+
+@router.get("/subscription-status/{org_id}")
+def get_subscription_status(
+    org_id: str,
+    session: Session = Depends(get_session_dep),
+):
+    """
+    Return current subscription details from Stripe for the org.
+    Includes status, current_period_end, cancel_at_period_end, and plan.
+    """
+    org = session.get(Organization, org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    result = {
+        "plan": getattr(org, "plan", PLAN_NONE) or PLAN_NONE,
+        "trial_ends_at": org.trial_ends_at.isoformat() if org.trial_ends_at else None,
+        "stripe_status": None,
+        "current_period_end": None,
+        "cancel_at_period_end": False,
+        "cancel_at": None,
+    }
+
+    customer_id = getattr(org, "stripe_customer_id", None)
+    if not customer_id or not settings.stripe_secret_key:
+        return result
+
+    sub = _get_active_subscription(customer_id)
+    if sub:
+        result["stripe_status"] = sub.status
+        result["current_period_end"] = datetime.utcfromtimestamp(sub.current_period_end).isoformat() if sub.current_period_end else None
+        result["cancel_at_period_end"] = bool(sub.cancel_at_period_end)
+        result["cancel_at"] = datetime.utcfromtimestamp(sub.cancel_at).isoformat() if sub.cancel_at else None
+
+    return result
+
+
 @router.post("/create-checkout-session")
 def create_checkout_session(
     req: CreateCheckoutRequest,
     session: Session = Depends(get_session_dep),
 ):
-    """Create a Stripe Checkout session for subscribing to Starter or Pro. Links subscription to org via client_reference_id."""
+    """Create a Stripe Checkout session for subscribing to Starter or Pro."""
     if not settings.stripe_secret_key:
         raise HTTPException(status_code=503, detail="Billing is not configured")
     org = session.get(Organization, req.org_id)
@@ -129,6 +185,128 @@ def start_pro_trial(
     return {"plan": "pro", "trial_ends_at": org.trial_ends_at.isoformat()}
 
 
+@router.post("/cancel-trial")
+def cancel_trial(
+    req: CancelTrialRequest,
+    session: Session = Depends(get_session_dep),
+):
+    """
+    Cancel an active Pro no-card trial immediately.
+    Sets the org plan back to 'none' and clears trial_ends_at.
+    """
+    org = session.get(Organization, req.org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+    plan = (getattr(org, "plan", "none") or "none").lower()
+    if plan != PLAN_PRO or not org.trial_ends_at:
+        raise HTTPException(
+            status_code=400,
+            detail="No active Pro trial to cancel.",
+        )
+    org.plan = PLAN_NONE
+    org.trial_ends_at = None
+    session.add(org)
+    session.commit()
+    logger.info("Cancelled Pro trial for org %s", req.org_id)
+    return {"plan": PLAN_NONE, "message": "Trial cancelled successfully."}
+
+
+@router.post("/cancel-subscription")
+def cancel_subscription(
+    req: CancelSubscriptionRequest,
+    session: Session = Depends(get_session_dep),
+):
+    """
+    Cancel the org's active Stripe subscription at the end of the current billing period.
+    The org retains access until the period ends, then the webhook downgrades plan to 'none'.
+    Returns the date access will end (current_period_end).
+    """
+    if not settings.stripe_secret_key:
+        raise HTTPException(status_code=503, detail="Billing is not configured")
+
+    org = session.get(Organization, req.org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    customer_id = getattr(org, "stripe_customer_id", None)
+    if not customer_id:
+        raise HTTPException(
+            status_code=400,
+            detail="No Stripe customer found for this organization.",
+        )
+
+    sub = _get_active_subscription(customer_id)
+    if not sub:
+        raise HTTPException(
+            status_code=400,
+            detail="No active subscription found to cancel.",
+        )
+
+    if sub.cancel_at_period_end:
+        # Already scheduled for cancellation
+        cancel_date = datetime.utcfromtimestamp(sub.current_period_end).isoformat() if sub.current_period_end else None
+        return {
+            "message": "Subscription is already scheduled to cancel.",
+            "cancel_at": cancel_date,
+            "current_period_end": cancel_date,
+        }
+
+    try:
+        updated_sub = stripe.Subscription.modify(
+            sub.id,
+            cancel_at_period_end=True,
+        )
+        cancel_date = (
+            datetime.utcfromtimestamp(updated_sub.current_period_end).isoformat()
+            if updated_sub.current_period_end
+            else None
+        )
+        logger.info("Scheduled cancellation for org %s subscription %s, ends %s", req.org_id, sub.id, cancel_date)
+        return {
+            "message": "Subscription will be cancelled at the end of the billing period.",
+            "cancel_at": cancel_date,
+            "current_period_end": cancel_date,
+        }
+    except stripe.error.StripeError as e:
+        logger.exception("Stripe cancel error: %s", e)
+        raise HTTPException(status_code=400, detail=str(e))
+
+
+@router.post("/reactivate-subscription")
+def reactivate_subscription(
+    req: CancelSubscriptionRequest,
+    session: Session = Depends(get_session_dep),
+):
+    """
+    Undo a pending cancellation — reactivate a subscription that was set to cancel at period end.
+    """
+    if not settings.stripe_secret_key:
+        raise HTTPException(status_code=503, detail="Billing is not configured")
+
+    org = session.get(Organization, req.org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    customer_id = getattr(org, "stripe_customer_id", None)
+    if not customer_id:
+        raise HTTPException(status_code=400, detail="No Stripe customer found.")
+
+    sub = _get_active_subscription(customer_id)
+    if not sub:
+        raise HTTPException(status_code=400, detail="No active subscription found.")
+
+    if not sub.cancel_at_period_end:
+        return {"message": "Subscription is not scheduled to cancel. No action needed."}
+
+    try:
+        stripe.Subscription.modify(sub.id, cancel_at_period_end=False)
+        logger.info("Reactivated subscription for org %s", req.org_id)
+        return {"message": "Subscription reactivated successfully."}
+    except stripe.error.StripeError as e:
+        logger.exception("Stripe reactivate error: %s", e)
+        raise HTTPException(status_code=400, detail=str(e))
+
+
 @router.post("/create-portal-session")
 def create_portal_session(
     req: CreatePortalRequest,
@@ -183,9 +361,9 @@ async def stripe_webhook(
         event = stripe.Webhook.construct_event(
             payload, stripe_signature, settings.stripe_webhook_secret
         )
-    except ValueError as e:
+    except ValueError:
         raise HTTPException(status_code=400, detail="Invalid payload")
-    except stripe.SignatureVerificationError as e:
+    except stripe.SignatureVerificationError:
         raise HTTPException(status_code=400, detail="Invalid signature")
 
     if event.type == "checkout.session.completed":
@@ -197,7 +375,7 @@ async def stripe_webhook(
         org = session_db.get(Organization, org_id)
         if org:
             org.stripe_customer_id = sess.get("customer") or getattr(org, "stripe_customer_id", None)
-            # Clear trial when they checkout (paid subscription)
+            # Clear any no-card trial when they checkout (paid subscription)
             org.trial_ends_at = None
             # Determine plan from subscription price
             sub_id = sess.get("subscription")
@@ -208,9 +386,11 @@ async def stripe_webhook(
                     price_id = items[0]["price"]["id"] if items else None
                     org.plan = _price_id_to_plan(price_id)
                 except stripe.error.StripeError:
-                    org.plan = PLAN_PRO  # fallback for Pro checkout
+                    # Fall back based on the checkout plan metadata
+                    plan_meta = (sess.get("metadata") or {}).get("plan", "")
+                    org.plan = PLAN_STARTER if "starter" in plan_meta else PLAN_PRO
             else:
-                org.plan = PLAN_PRO
+                org.plan = PLAN_STARTER
             session_db.add(org)
             session_db.commit()
             logger.info("Updated org %s to plan %s after checkout", org_id, org.plan)
@@ -218,6 +398,8 @@ async def stripe_webhook(
     elif event.type == "customer.subscription.updated":
         sub = event.data.object
         customer_id = sub.get("customer")
+        # If cancel_at_period_end is set, subscription is still active until period ends
+        # Only downgrade when status becomes inactive
         if sub.get("status") not in ("active", "trialing"):
             plan = PLAN_NONE
         else:
@@ -229,7 +411,7 @@ async def stripe_webhook(
         ))
         for org in orgs:
             org.plan = plan
-            org.trial_ends_at = None  # Paid subscription, no trial
+            org.trial_ends_at = None
             session_db.add(org)
         session_db.commit()
         if orgs:

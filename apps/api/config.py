@@ -38,7 +38,7 @@ class Settings(BaseSettings):
     # Stripe billing
     stripe_secret_key: str = ""
     stripe_webhook_secret: str = ""
-    stripe_price_starter: str = ""   # Price ID for Starter $2/mo (optional; default plan is starter without Stripe)
+    stripe_price_starter: str = ""   # Price ID for Starter $19/mo (required for Starter checkout)
     stripe_price_pro_monthly: str = ""
     stripe_price_pro_annual: str = ""
 

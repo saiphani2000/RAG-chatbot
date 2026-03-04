@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useSearchParams } from "next/navigation";
 import { useOrg } from "../hooks/useOrg";
 import { useUser } from "@clerk/nextjs";
@@ -8,271 +8,472 @@ import { api } from "@/lib/api";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
+interface SubStatus {
+  plan: string;
+  trial_ends_at: string | null;
+  stripe_status: string | null;
+  current_period_end: string | null;
+  cancel_at_period_end: boolean;
+  cancel_at: string | null;
+}
+
+function fmt(iso: string | null | undefined): string {
+  if (!iso) return "";
+  return new Date(iso).toLocaleDateString(undefined, { year: "numeric", month: "long", day: "numeric" });
+}
+
 export default function BillingPage() {
   const { orgId, plan: orgPlan, refetch: refetchOrg } = useOrg();
   const searchParams = useSearchParams();
   const { user } = useUser();
-  const [plan, setPlan] = useState<string>("none");
-  const [trialEndsAt, setTrialEndsAt] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const [plan, setPlan] = useState<string>("none");
+  const [subStatus, setSubStatus] = useState<SubStatus | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [actionLoading, setActionLoading] = useState<string | null>(null); // which action is loading
+  const [error, setError] = useState<string | null>(null);
+  const [successMsg, setSuccessMsg] = useState<string | null>(null);
+  const [showCancelConfirm, setShowCancelConfirm] = useState(false);
+
+  // ── fetch org + subscription status ────────────────────────────────────────
+  const fetchStatus = useCallback(async () => {
     if (!orgId) return;
-    api<{ id: string; name: string; plan: string; trial_ends_at?: string }>(`/organizations/${orgId}`)
-      .then((r) => {
-        setPlan(r.plan || "none");
-        setTrialEndsAt(r.trial_ends_at || null);
-      })
-      .catch(() => setPlan("none"));
+    try {
+      const org = await api<{ id: string; name: string; plan: string; trial_ends_at?: string }>(
+        `/organizations/${orgId}`
+      );
+      const p = org.plan || "none";
+      setPlan(p);
+
+      // Fetch Stripe subscription details when on a paid plan
+      if (p !== "none") {
+        try {
+          const sub = await api<SubStatus>(`/billing/subscription-status/${orgId}`);
+          setSubStatus(sub);
+        } catch {
+          // non-fatal — Stripe may not be configured in dev
+        }
+      } else {
+        setSubStatus(null);
+      }
+    } catch {
+      setPlan("none");
+    }
   }, [orgId]);
 
-  // Sync plan from useOrg hook whenever it updates (layout-level refetch propagates here)
+  useEffect(() => {
+    fetchStatus();
+  }, [fetchStatus]);
+
+  // Sync plan from useOrg hook whenever layout-level refetch fires
   useEffect(() => {
     if (orgPlan && orgPlan !== "none") {
       setPlan(orgPlan);
     }
   }, [orgPlan]);
 
-  // After Stripe checkout success: show plan optimistically from URL param, then poll DB
-  // until webhook has updated the plan (webhooks can take 5–30s).
+  // After Stripe checkout redirect: optimistic update + extended polling for webhook
   useEffect(() => {
     if (searchParams.get("success") !== "1" || !orgId) return;
 
-    // Optimistic update: Stripe redirects with ?success=1&plan=starter|pro so we can
-    // show the correct plan immediately without waiting for the webhook.
     const pendingPlan = searchParams.get("plan");
     if (pendingPlan && pendingPlan !== "none") {
       setPlan(pendingPlan);
+      setSuccessMsg(`You're now on the ${pendingPlan.charAt(0).toUpperCase() + pendingPlan.slice(1)} plan. Welcome!`);
       refetchOrg?.();
     }
 
-    const poll = () => {
-      refetchOrg?.();
-      api<{ id: string; name: string; plan: string; trial_ends_at?: string }>(`/organizations/${orgId}`)
-        .then((r) => {
-          const p = r.plan || "none";
-          if (p !== "none") {
-            setPlan(p);
-            setTrialEndsAt(r.trial_ends_at || null);
-          }
-        })
-        .catch(() => {});
-    };
-
-    // Poll at increasing intervals to catch webhook updates
-    const timers = [
-      setTimeout(poll, 2000),
-      setTimeout(poll, 5000),
-      setTimeout(poll, 10000),
-      setTimeout(poll, 20000),
-      setTimeout(poll, 30000),
-    ];
+    // Poll until webhook confirms the plan in DB
+    const timers = [2000, 5000, 10000, 20000, 30000].map((ms) =>
+      setTimeout(() => {
+        refetchOrg?.();
+        fetchStatus();
+      }, ms)
+    );
     return () => timers.forEach(clearTimeout);
-  }, [searchParams, orgId, refetchOrg]);
+  }, [searchParams, orgId, refetchOrg, fetchStatus]);
 
-  const openPortal = () => {
-    if (!orgId) return;
-    setLoading(true);
+  // ── helpers ─────────────────────────────────────────────────────────────────
+  const post = async (path: string, body: object, label: string) => {
+    setActionLoading(label);
     setError(null);
-    const returnUrl = typeof window !== "undefined" ? `${window.location.origin}/dashboard/billing` : "";
-    fetch(`${API_URL}/billing/create-portal-session`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ org_id: orgId, return_url: returnUrl }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.url) window.location.href = data.url;
-        else setError(data.detail || "Could not open billing portal");
-      })
-      .catch((e) => setError(e?.message || "Failed to open billing portal"))
-      .finally(() => setLoading(false));
+    setSuccessMsg(null);
+    try {
+      const res = await fetch(`${API_URL}${path}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail || `Error ${res.status}`);
+      return data;
+    } finally {
+      setActionLoading(null);
+    }
   };
 
-  const upgradeToStarter = () => {
+  // ── actions ─────────────────────────────────────────────────────────────────
+  const upgradeToStarter = async () => {
     if (!orgId) return;
     setLoading(true);
     setError(null);
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const customerEmail = user?.primaryEmailAddress?.emailAddress || undefined;
-    fetch(`${API_URL}/billing/create-checkout-session`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const origin = window.location.origin;
+    const email = user?.primaryEmailAddress?.emailAddress;
+    try {
+      const data = await post("/billing/create-checkout-session", {
         org_id: orgId,
         plan: "starter",
         success_url: `${origin}/dashboard/billing?success=1&plan=starter`,
         cancel_url: `${origin}/dashboard/billing`,
-        customer_email: customerEmail,
-      }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.url) window.location.href = data.url;
-        else setError(data.detail || "Could not start checkout");
-      })
-      .catch((e) => setError(e?.message || "Failed to start checkout"))
-      .finally(() => setLoading(false));
+        customer_email: email,
+      }, "checkout");
+      if (data.url) window.location.href = data.url;
+      else setError(data.detail || "Could not start checkout");
+    } catch (e: unknown) {
+      setError((e as Error).message || "Failed to start checkout");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const startProTrial = () => {
+  const startProTrial = async () => {
     if (!orgId) return;
     setLoading(true);
     setError(null);
-    fetch(`${API_URL}/billing/start-pro-trial`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ org_id: orgId }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.plan === "pro") {
-          setPlan("pro");
-          setTrialEndsAt(data.trial_ends_at || null);
-          refetchOrg?.(); // Update layout so "Subscribe" banner disappears
-        } else {
-          setError(data.detail || "Could not start trial");
-        }
-      })
-      .catch((e) => setError(e?.message || "Failed to start Pro trial"))
-      .finally(() => setLoading(false));
+    try {
+      const data = await post("/billing/start-pro-trial", { org_id: orgId }, "pro-trial");
+      if (data.plan === "pro") {
+        setPlan("pro");
+        setSubStatus((s) => ({ ...(s ?? {} as SubStatus), trial_ends_at: data.trial_ends_at, plan: "pro", cancel_at_period_end: false, cancel_at: null, stripe_status: null, current_period_end: null }));
+        setSuccessMsg("Pro trial started! You have 14 days of full access.");
+        refetchOrg?.();
+      } else {
+        setError(data.detail || "Could not start trial");
+      }
+    } catch (e: unknown) {
+      setError((e as Error).message || "Failed to start Pro trial");
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const upgradeToPro = (annual: boolean) => {
+  const upgradeToPro = async (annual: boolean) => {
     if (!orgId) return;
     setLoading(true);
     setError(null);
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const customerEmail = user?.primaryEmailAddress?.emailAddress || undefined;
-    fetch(`${API_URL}/billing/create-checkout-session`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+    const origin = window.location.origin;
+    const email = user?.primaryEmailAddress?.emailAddress;
+    try {
+      const data = await post("/billing/create-checkout-session", {
         org_id: orgId,
         plan: annual ? "pro_annual" : "pro_monthly",
         success_url: `${origin}/dashboard/billing?success=1&plan=pro`,
         cancel_url: `${origin}/dashboard/billing`,
-        customer_email: customerEmail,
-      }),
-    })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.url) window.location.href = data.url;
-        else setError(data.detail || "Could not start checkout");
-      })
-      .catch((e) => setError(e?.message || "Failed to start checkout"))
-      .finally(() => setLoading(false));
+        customer_email: email,
+      }, "checkout");
+      if (data.url) window.location.href = data.url;
+      else setError(data.detail || "Could not start checkout");
+    } catch (e: unknown) {
+      setError((e as Error).message || "Failed to start checkout");
+    } finally {
+      setLoading(false);
+    }
   };
 
+  const openPortal = async () => {
+    if (!orgId) return;
+    setLoading(true);
+    setError(null);
+    const returnUrl = `${window.location.origin}/dashboard/billing`;
+    try {
+      const data = await post("/billing/create-portal-session", { org_id: orgId, return_url: returnUrl }, "portal");
+      if (data.url) window.location.href = data.url;
+      else setError(data.detail || "Could not open billing portal");
+    } catch (e: unknown) {
+      setError((e as Error).message || "Failed to open billing portal");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const cancelSubscription = async () => {
+    if (!orgId) return;
+    setShowCancelConfirm(false);
+    try {
+      const data = await post("/billing/cancel-subscription", { org_id: orgId }, "cancel");
+      setSuccessMsg(
+        data.cancel_at
+          ? `Subscription cancelled. You'll have access until ${fmt(data.cancel_at)}.`
+          : "Subscription cancellation scheduled."
+      );
+      await fetchStatus();
+      refetchOrg?.();
+    } catch (e: unknown) {
+      setError((e as Error).message || "Failed to cancel subscription");
+    }
+  };
+
+  const reactivateSubscription = async () => {
+    if (!orgId) return;
+    try {
+      await post("/billing/reactivate-subscription", { org_id: orgId }, "reactivate");
+      setSuccessMsg("Subscription reactivated! You'll continue to be billed normally.");
+      await fetchStatus();
+    } catch (e: unknown) {
+      setError((e as Error).message || "Failed to reactivate subscription");
+    }
+  };
+
+  const cancelTrial = async () => {
+    if (!orgId) return;
+    setShowCancelConfirm(false);
+    try {
+      await post("/billing/cancel-trial", { org_id: orgId }, "cancel-trial");
+      setPlan("none");
+      setSubStatus(null);
+      setSuccessMsg("Trial cancelled. You've been moved to the free tier.");
+      refetchOrg?.();
+    } catch (e: unknown) {
+      setError((e as Error).message || "Failed to cancel trial");
+    }
+  };
+
+  // ── derived state ────────────────────────────────────────────────────────────
   const activePlan = (plan === "none" && orgPlan && orgPlan !== "none") ? orgPlan : plan;
+  const isTrialPro = activePlan === "pro" && !!subStatus?.trial_ends_at;
+  const isPaid = activePlan !== "none";
+  const isPendingCancel = subStatus?.cancel_at_period_end === true;
+  const isAnyLoading = loading || !!actionLoading;
 
   if (!orgId) return <div className="text-zinc-400">Loading...</div>;
 
   return (
-    <div>
+    <div className="max-w-2xl">
       <h1 className="text-2xl font-bold mb-6">Billing</h1>
-      <div className="max-w-xl space-y-6">
-        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-6">
-          <p className="text-sm text-zinc-500 uppercase tracking-wider">Current plan</p>
-          <p className="mt-2 text-xl font-semibold text-white capitalize">{activePlan}</p>
-          <p className="mt-2 text-zinc-400 text-sm">
-            {activePlan === "none" && "Subscribe to get started. Option 1: Starter — 14-day free trial, then $19/month (card required). Option 2: Pro — 14-day free trial, no card needed."}
-            {activePlan === "starter" && "Up to 3 sources, 500 conversations/month. Upgrade to Pro for more sources, 5,000 conversations/month, full analytics, and no branding."}
-            {activePlan === "pro" && (trialEndsAt
-              ? "Your Pro trial ends soon. Subscribe to keep Pro access."
-              : "Up to 20 sources, 5,000 conversations/month, full analytics, webhooks, domain allowlist, no branding.")}
-            {activePlan === "business" && "Custom limits and dedicated support."}
-          </p>
+
+      {/* ── Success / Error banners ── */}
+      {successMsg && (
+        <div className="mb-4 p-4 rounded-lg bg-emerald-950/50 border border-emerald-700 text-emerald-200 text-sm flex justify-between items-start gap-4">
+          <span>{successMsg}</span>
+          <button onClick={() => setSuccessMsg(null)} className="text-emerald-400 hover:text-white shrink-0">✕</button>
         </div>
-        {error && (
-          <div className="p-4 rounded-lg bg-red-950/50 border border-red-800 text-red-200 text-sm">
-            {error}
+      )}
+      {error && (
+        <div className="mb-4 p-4 rounded-lg bg-red-950/50 border border-red-800 text-red-200 text-sm flex justify-between items-start gap-4">
+          <span>{error}</span>
+          <button onClick={() => setError(null)} className="text-red-400 hover:text-white shrink-0">✕</button>
+        </div>
+      )}
+
+      <div className="space-y-6">
+        {/* ── Current plan card ── */}
+        <div className="rounded-xl border border-white/10 bg-white/[0.02] p-6 space-y-4">
+          <div>
+            <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Current plan</p>
+            <div className="mt-1 flex items-center gap-3">
+              <p className="text-2xl font-bold text-white capitalize">{activePlan}</p>
+              {isPendingCancel && (
+                <span className="rounded-full bg-amber-900/50 border border-amber-700 px-2.5 py-0.5 text-xs text-amber-300">
+                  Cancels {fmt(subStatus?.cancel_at)}
+                </span>
+              )}
+              {isTrialPro && (
+                <span className="rounded-full bg-violet-900/50 border border-violet-700 px-2.5 py-0.5 text-xs text-violet-300">
+                  Trial
+                </span>
+              )}
+              {subStatus?.stripe_status === "trialing" && !isTrialPro && (
+                <span className="rounded-full bg-violet-900/50 border border-violet-700 px-2.5 py-0.5 text-xs text-violet-300">
+                  In trial
+                </span>
+              )}
+            </div>
           </div>
-        )}
-        <div className="flex flex-wrap gap-3">
+
+          {/* Plan description */}
+          <p className="text-sm text-zinc-400">
+            {activePlan === "none" && "Subscribe to get started. Try Starter free for 14 days (card required), or start a Pro trial — no card needed."}
+            {activePlan === "starter" && "Up to 3 knowledge sources, 500 conversations/month. Upgrade to Pro for 20 sources, 5,000 conversations/month, and no branding."}
+            {activePlan === "pro" && !isTrialPro && "Up to 20 sources, 5,000 conversations/month, full analytics, webhooks, domain allowlist, no branding."}
+            {activePlan === "pro" && isTrialPro && "Pro trial — full access to all Pro features. Subscribe before the trial ends to keep access."}
+            {activePlan === "business" && "Custom limits, SSO, SLA, and dedicated support."}
+          </p>
+
+          {/* Trial end date */}
+          {isTrialPro && subStatus?.trial_ends_at && (
+            <div className="flex items-center gap-2 text-sm text-amber-400">
+              <span>⏰</span>
+              <span>Trial ends <strong>{fmt(subStatus.trial_ends_at)}</strong> — subscribe before then to keep Pro.</span>
+            </div>
+          )}
+
+          {/* Billing period info */}
+          {subStatus?.current_period_end && !isTrialPro && (
+            <div className="text-sm text-zinc-500">
+              {isPendingCancel
+                ? `Access ends on ${fmt(subStatus.cancel_at || subStatus.current_period_end)}`
+                : `Next billing date: ${fmt(subStatus.current_period_end)}`}
+            </div>
+          )}
+        </div>
+
+        {/* ── Action buttons ── */}
+        <div className="space-y-3">
+          {/* No plan: subscribe options */}
           {activePlan === "none" && (
-            <>
+            <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={upgradeToStarter}
-                disabled={loading}
-                className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-6 py-3 text-sm font-medium text-white"
+                disabled={isAnyLoading}
+                className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-6 py-3 text-sm font-medium text-white transition"
               >
-                {loading ? "Opening…" : "Subscribe to Starter — 14-day free trial, then $19/month (card required)"}
+                {isAnyLoading ? "Opening…" : "Start Starter trial — free 14 days, then $19/mo (card required)"}
               </button>
               <button
                 type="button"
                 onClick={startProTrial}
-                disabled={loading}
-                className="rounded-xl border border-emerald-500 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50 px-6 py-3 text-sm font-medium"
+                disabled={isAnyLoading}
+                className="rounded-xl border border-emerald-500 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50 px-6 py-3 text-sm font-medium transition"
               >
-                {loading ? "Starting…" : "Start Pro trial — 14 days, no card"}
+                {isAnyLoading ? "Starting…" : "Start Pro trial — 14 days free, no card"}
               </button>
-            </>
+            </div>
           )}
-          {activePlan !== "none" && (
-            <button
-              type="button"
-              onClick={openPortal}
-              disabled={loading}
-              className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-5 py-2.5 text-sm font-medium text-white"
-            >
-              {loading ? "Opening…" : "Manage billing & subscription"}
-            </button>
-          )}
-          {activePlan === "pro" && trialEndsAt && (
-            <>
-              <p className="text-sm text-amber-400 w-full">
-                Trial ends {new Date(trialEndsAt).toLocaleDateString()}. Subscribe to keep Pro.
-              </p>
+
+          {/* Pro trial: subscribe or cancel trial */}
+          {activePlan === "pro" && isTrialPro && (
+            <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() => upgradeToPro(false)}
-                disabled={loading}
-                className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-5 py-2.5 text-sm font-medium text-white"
+                disabled={isAnyLoading}
+                className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-5 py-2.5 text-sm font-medium text-white transition"
               >
                 Subscribe to Pro — $50/mo
               </button>
               <button
                 type="button"
                 onClick={() => upgradeToPro(true)}
-                disabled={loading}
-                className="rounded-xl border border-emerald-500 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium"
+                disabled={isAnyLoading}
+                className="rounded-xl border border-emerald-500 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium transition"
               >
-                Pro annually ($500/yr)
+                Pro annually — $500/yr (save 2 months)
               </button>
-            </>
+              <button
+                type="button"
+                onClick={() => setShowCancelConfirm(true)}
+                disabled={isAnyLoading}
+                className="rounded-xl border border-zinc-700 text-zinc-400 hover:border-red-700 hover:text-red-400 disabled:opacity-50 px-5 py-2.5 text-sm font-medium transition"
+              >
+                Cancel trial
+              </button>
+            </div>
           )}
+
+          {/* Starter: upgrade or manage */}
           {activePlan === "starter" && (
-            <>
+            <div className="flex flex-wrap gap-3">
               <button
                 type="button"
                 onClick={() => upgradeToPro(false)}
-                disabled={loading}
-                className="rounded-xl border border-violet-500 text-violet-400 hover:bg-violet-500/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium"
+                disabled={isAnyLoading}
+                className="rounded-xl border border-violet-500 text-violet-400 hover:bg-violet-500/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium transition"
               >
-                Upgrade to Pro — $50/mo (5,000 conversations, 20 sources)
+                Upgrade to Pro — $50/mo
               </button>
               <button
                 type="button"
                 onClick={() => upgradeToPro(true)}
-                disabled={loading}
-                className="rounded-xl border border-emerald-500 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium"
+                disabled={isAnyLoading}
+                className="rounded-xl border border-emerald-500 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium transition"
               >
-                Pro annually ($500/yr)
+                Pro annually — $500/yr
               </button>
-            </>
+            </div>
+          )}
+
+          {/* Paid plans: manage portal */}
+          {isPaid && !isTrialPro && (
+            <div className="flex flex-wrap gap-3">
+              <button
+                type="button"
+                onClick={openPortal}
+                disabled={isAnyLoading}
+                className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-5 py-2.5 text-sm font-medium text-white transition"
+              >
+                {isAnyLoading ? "Opening…" : "Manage billing & invoices"}
+              </button>
+
+              {/* Reactivate if pending cancel */}
+              {isPendingCancel ? (
+                <button
+                  type="button"
+                  onClick={reactivateSubscription}
+                  disabled={isAnyLoading}
+                  className="rounded-xl border border-emerald-600 text-emerald-400 hover:bg-emerald-600/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium transition"
+                >
+                  {actionLoading === "reactivate" ? "Reactivating…" : "Undo cancellation"}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setShowCancelConfirm(true)}
+                  disabled={isAnyLoading}
+                  className="rounded-xl border border-zinc-700 text-zinc-400 hover:border-red-700 hover:text-red-400 disabled:opacity-50 px-5 py-2.5 text-sm font-medium transition"
+                >
+                  Cancel subscription
+                </button>
+              )}
+            </div>
           )}
         </div>
-        <p className="text-zinc-500 text-sm">
+
+        {/* ── Footer note ── */}
+        <p className="text-zinc-600 text-xs">
           {activePlan === "none"
-            ? "Starter: 14-day free trial, then $19/month (card required). Pro: 14-day free trial, no card — subscribe before it ends to keep Pro."
-            : activePlan === "pro" && trialEndsAt
-              ? "Your Pro trial is active. Subscribe before it ends to continue using Pro features."
-              : "Manage payment method, invoices, and cancel or change plan in the billing portal."}
+            ? "Starter: 14-day free trial, then $19/month (card required). Pro: 14-day free trial, no card — subscribe before it ends to keep Pro access."
+            : isPendingCancel
+              ? `Your subscription is scheduled to cancel on ${fmt(subStatus?.cancel_at || subStatus?.current_period_end)}. You'll keep access until then.`
+              : isTrialPro
+                ? "Your Pro trial is active. Subscribe before it ends to continue using Pro features."
+                : "Change payment method, view invoices, or switch plans via the billing portal."}
         </p>
       </div>
+
+      {/* ── Cancel confirmation modal ── */}
+      {showCancelConfirm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl border border-white/10 bg-zinc-900 p-6 shadow-2xl mx-4">
+            <h2 className="text-lg font-semibold text-white mb-2">
+              {isTrialPro ? "Cancel Pro trial?" : "Cancel subscription?"}
+            </h2>
+            <p className="text-sm text-zinc-400 mb-6">
+              {isTrialPro
+                ? "Your trial will end immediately and you'll lose Pro access. You can always subscribe again later."
+                : subStatus?.current_period_end
+                  ? `You'll keep full access until ${fmt(subStatus.current_period_end)}, then your account will downgrade to the free tier.`
+                  : "Your subscription will be cancelled at the end of the current billing period."}
+            </p>
+            <div className="flex gap-3 justify-end">
+              <button
+                type="button"
+                onClick={() => setShowCancelConfirm(false)}
+                className="rounded-xl border border-zinc-700 px-4 py-2.5 text-sm text-zinc-300 hover:border-zinc-500 transition"
+              >
+                Keep my plan
+              </button>
+              <button
+                type="button"
+                onClick={isTrialPro ? cancelTrial : cancelSubscription}
+                className="rounded-xl bg-red-700 hover:bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition"
+              >
+                {isTrialPro ? "Yes, cancel trial" : "Yes, cancel subscription"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
