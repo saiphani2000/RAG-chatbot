@@ -240,7 +240,10 @@ export default function BillingPage() {
 
   // ── derived state ────────────────────────────────────────────────────────────
   const activePlan = (plan === "none" && orgPlan && orgPlan !== "none") ? orgPlan : plan;
+  // Pro no-card trial: plan=pro with trial_ends_at set in our DB
   const isTrialPro = activePlan === "pro" && !!subStatus?.trial_ends_at;
+  // Starter Stripe-managed trial: plan=starter and Stripe says status=trialing
+  const isTrialStarter = activePlan === "starter" && subStatus?.stripe_status === "trialing";
   const isPaid = activePlan !== "none";
   const isPendingCancel = subStatus?.cancel_at_period_end === true;
   const isAnyLoading = loading || !!actionLoading;
@@ -277,14 +280,9 @@ export default function BillingPage() {
                   Cancels {fmt(subStatus?.cancel_at)}
                 </span>
               )}
-              {isTrialPro && (
+              {(isTrialPro || isTrialStarter) && (
                 <span className="rounded-full bg-violet-900/50 border border-violet-700 px-2.5 py-0.5 text-xs text-violet-300">
-                  Trial
-                </span>
-              )}
-              {subStatus?.stripe_status === "trialing" && !isTrialPro && (
-                <span className="rounded-full bg-violet-900/50 border border-violet-700 px-2.5 py-0.5 text-xs text-violet-300">
-                  In trial
+                  Free trial
                 </span>
               )}
             </div>
@@ -293,13 +291,22 @@ export default function BillingPage() {
           {/* Plan description */}
           <p className="text-sm text-zinc-400">
             {activePlan === "none" && "Subscribe to get started. Try Starter free for 14 days (card required), or start a Pro trial — no card needed."}
-            {activePlan === "starter" && "Up to 3 knowledge sources, 500 conversations/month. Upgrade to Pro for 20 sources, 5,000 conversations/month, and no branding."}
+            {activePlan === "starter" && !isTrialStarter && "Up to 3 knowledge sources, 500 conversations/month. Upgrade to Pro for 20 sources, 5,000 conversations/month, and no branding."}
+            {activePlan === "starter" && isTrialStarter && "You're on the Starter free trial — no charge yet. Your trial ends on the date below. Cancel anytime before then and you won't be charged."}
             {activePlan === "pro" && !isTrialPro && "Up to 20 sources, 5,000 conversations/month, full analytics, webhooks, domain allowlist, no branding."}
             {activePlan === "pro" && isTrialPro && "Pro trial — full access to all Pro features. Subscribe before the trial ends to keep access."}
             {activePlan === "business" && "Custom limits, SSO, SLA, and dedicated support."}
           </p>
 
-          {/* Trial end date */}
+          {/* Trial end date — Starter Stripe trial */}
+          {isTrialStarter && subStatus?.current_period_end && (
+            <div className="flex items-center gap-2 text-sm text-amber-400">
+              <span>⏰</span>
+              <span>Trial ends <strong>{fmt(subStatus.current_period_end)}</strong> — cancel before then to avoid being charged $19/mo.</span>
+            </div>
+          )}
+
+          {/* Trial end date — Pro no-card trial */}
           {isTrialPro && subStatus?.trial_ends_at && (
             <div className="flex items-center gap-2 text-sm text-amber-400">
               <span>⏰</span>
@@ -422,7 +429,7 @@ export default function BillingPage() {
                   disabled={isAnyLoading}
                   className="rounded-xl border border-zinc-700 text-zinc-400 hover:border-red-700 hover:text-red-400 disabled:opacity-50 px-5 py-2.5 text-sm font-medium transition"
                 >
-                  Cancel subscription
+                  {isTrialStarter ? "Cancel trial" : "Cancel subscription"}
                 </button>
               )}
             </div>
@@ -446,14 +453,16 @@ export default function BillingPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
           <div className="w-full max-w-md rounded-2xl border border-white/10 bg-zinc-900 p-6 shadow-2xl mx-4">
             <h2 className="text-lg font-semibold text-white mb-2">
-              {isTrialPro ? "Cancel Pro trial?" : "Cancel subscription?"}
+              {isTrialPro ? "Cancel Pro trial?" : isTrialStarter ? "Cancel Starter trial?" : "Cancel subscription?"}
             </h2>
             <p className="text-sm text-zinc-400 mb-6">
               {isTrialPro
                 ? "Your trial will end immediately and you'll lose Pro access. You can always subscribe again later."
-                : subStatus?.current_period_end
-                  ? `You'll keep full access until ${fmt(subStatus.current_period_end)}, then your account will downgrade to the free tier.`
-                  : "Your subscription will be cancelled at the end of the current billing period."}
+                : isTrialStarter
+                  ? "Your Starter trial will be cancelled and you won't be charged. You'll lose access to your sources and conversations. You can subscribe again at any time."
+                  : subStatus?.current_period_end
+                    ? `You'll keep full access until ${fmt(subStatus.current_period_end)}, then your account will downgrade. No further charges will be made.`
+                    : "Your subscription will be cancelled at the end of the current billing period."}
             </p>
             <div className="flex gap-3 justify-end">
               <button
@@ -468,7 +477,7 @@ export default function BillingPage() {
                 onClick={isTrialPro ? cancelTrial : cancelSubscription}
                 className="rounded-xl bg-red-700 hover:bg-red-600 px-4 py-2.5 text-sm font-medium text-white transition"
               >
-                {isTrialPro ? "Yes, cancel trial" : "Yes, cancel subscription"}
+                {isTrialPro ? "Yes, cancel trial" : isTrialStarter ? "Yes, cancel trial" : "Yes, cancel subscription"}
               </button>
             </div>
           </div>
