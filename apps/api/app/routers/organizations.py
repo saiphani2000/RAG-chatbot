@@ -101,7 +101,12 @@ def get_organization(org_id: str, session: Session = Depends(get_session_dep)):
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
     effective = get_org_plan(session, org_id)
-    out = {"id": org.id, "name": org.name, "plan": effective}
+    out = {
+        "id": org.id,
+        "name": org.name,
+        "plan": effective,
+        "trial_used": bool(getattr(org, "trial_used", False)),
+    }
     if effective == "pro" and getattr(org, "trial_ends_at", None):
         out["trial_ends_at"] = org.trial_ends_at.isoformat()
     return out

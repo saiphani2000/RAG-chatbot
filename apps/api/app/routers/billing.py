@@ -174,6 +174,7 @@ def get_subscription_status(
     result = {
         "plan": getattr(org, "plan", PLAN_NONE) or PLAN_NONE,
         "trial_ends_at": org.trial_ends_at.isoformat() if org.trial_ends_at else None,
+        "trial_used": bool(getattr(org, "trial_used", False)),
         "stripe_status": None,
         "current_period_end": None,
         "cancel_at_period_end": False,
@@ -201,8 +202,12 @@ def _apply_subscription_to_org(org: Organization, sub: object, current_plan: str
     synced_plan = _price_id_to_plan(price_id)
 
     changed = synced_plan != current_plan or not getattr(org, "stripe_customer_id", None)
+    # Always mark trial_used=True once we see any Stripe subscription (even cancelled)
+    if not getattr(org, "trial_used", False):
+        changed = True
     if changed:
         org.plan = synced_plan
+        org.trial_used = True
         # Save customer_id if we got it from subscription
         customer = sub.get("customer")
         if customer and not getattr(org, "stripe_customer_id", None):
@@ -241,9 +246,11 @@ def sync_plan(
 
     sub = _find_subscription_for_org(org, session, req.org_id)
     if sub:
-        return _apply_subscription_to_org(org, sub, current_plan, session, req.org_id)
+        result = _apply_subscription_to_org(org, sub, current_plan, session, req.org_id)
+        result["trial_used"] = bool(getattr(org, "trial_used", False))
+        return result
 
-    return {"plan": current_plan, "synced": False, "stripe_status": None}
+    return {"plan": current_plan, "synced": False, "stripe_status": None, "trial_used": bool(getattr(org, "trial_used", False))}
 
 
 @router.post("/verify-checkout")
@@ -345,6 +352,9 @@ def create_checkout_session(
             detail="Provide price_id or plan (starter / pro_monthly / pro_annual). Configure STRIPE_PRICE_STARTER, STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_ANNUAL.",
         )
 
+    is_starter_plan = req.plan == "starter" or price_id == settings.stripe_price_starter
+    trial_already_used = getattr(org, "trial_used", False)
+
     try:
         kwargs: dict = {
             "mode": "subscription",
@@ -357,9 +367,10 @@ def create_checkout_session(
             # even when the webhook never fires and stripe_customer_id is missing.
             "subscription_data": {"metadata": {"org_id": req.org_id}},
         }
-        # 14-day free trial for Starter — merge with subscription_data already set above
-        if req.plan == "starter" or price_id == settings.stripe_price_starter:
+        # 14-day free trial for Starter — only if they haven't used a trial before
+        if is_starter_plan and not trial_already_used:
             kwargs["subscription_data"]["trial_period_days"] = 14
+
         if getattr(org, "stripe_customer_id", None):
             kwargs["customer"] = org.stripe_customer_id
         elif req.customer_email:
@@ -370,7 +381,15 @@ def create_checkout_session(
                 detail="Provide customer_email or ensure org has a Stripe customer (visit Billing first).",
             )
         checkout = stripe.checkout.Session.create(**kwargs)
-        return {"url": checkout.url, "session_id": checkout.id}
+
+        # Mark trial as used if a trial was included
+        if is_starter_plan and not trial_already_used:
+            org.trial_used = True
+            session.add(org)
+            session.commit()
+
+        trial_included = is_starter_plan and not trial_already_used
+        return {"url": checkout.url, "session_id": checkout.id, "trial_included": trial_included}
     except stripe.error.StripeError as e:
         logger.exception("Stripe checkout error: %s", e)
         raise HTTPException(status_code=400, detail=str(e))
@@ -381,7 +400,7 @@ def start_pro_trial(
     req: StartProTrialRequest,
     session: Session = Depends(get_session_dep),
 ):
-    """Start 14-day Pro trial (no card). Only for orgs with plan 'none'."""
+    """Start 14-day Pro trial (no card). Only for orgs that have never used a trial before."""
     org = session.get(Organization, req.org_id)
     if not org:
         raise HTTPException(status_code=404, detail="Organization not found")
@@ -391,8 +410,14 @@ def start_pro_trial(
             status_code=400,
             detail="Pro trial is only for new accounts. You already have a plan.",
         )
+    if getattr(org, "trial_used", False):
+        raise HTTPException(
+            status_code=400,
+            detail="You have already used your free trial. Subscribe directly to get started.",
+        )
     org.plan = PLAN_PRO
     org.trial_ends_at = datetime.utcnow() + timedelta(days=14)
+    org.trial_used = True
     session.add(org)
     session.commit()
     logger.info("Started Pro trial for org %s until %s", req.org_id, org.trial_ends_at)
@@ -419,6 +444,7 @@ def cancel_trial(
         )
     org.plan = PLAN_NONE
     org.trial_ends_at = None
+    org.trial_used = True  # trial consumed — no second trial
     session.add(org)
     session.commit()
     logger.info("Cancelled Pro trial for org %s", req.org_id)

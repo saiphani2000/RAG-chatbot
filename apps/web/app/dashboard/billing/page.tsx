@@ -11,6 +11,7 @@ const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 interface SubStatus {
   plan: string;
   trial_ends_at: string | null;
+  trial_used?: boolean;
   stripe_status: string | null;
   current_period_end: string | null;
   cancel_at_period_end: boolean;
@@ -29,6 +30,7 @@ export default function BillingPage() {
 
   const [plan, setPlan] = useState<string>("none");
   const [subStatus, setSubStatus] = useState<SubStatus | null>(null);
+  const [trialUsed, setTrialUsed] = useState(false);
   const [loading, setLoading] = useState(false);
   const [actionLoading, setActionLoading] = useState<string | null>(null); // which action is loading
   const [error, setError] = useState<string | null>(null);
@@ -43,7 +45,7 @@ export default function BillingPage() {
       // This fixes the case where webhook never fired but Stripe has an active subscription.
       let syncedPlan: string | null = null;
       try {
-        const sync = await api<{ plan: string; synced: boolean }>(
+        const sync = await api<{ plan: string; synced: boolean; trial_used?: boolean }>(
           `/billing/sync-plan`,
           { method: "POST", body: JSON.stringify({ org_id: orgId }) }
         );
@@ -52,15 +54,17 @@ export default function BillingPage() {
           setPlan(sync.plan);
           if (sync.synced) refetchOrg?.(); // update layout banner
         }
+        if (sync.trial_used) setTrialUsed(true);
       } catch {
         // sync-plan is best-effort — Stripe may not be configured
       }
 
       // Step 2: read org from DB (now up to date after sync-plan)
-      const org = await api<{ id: string; name: string; plan: string; trial_ends_at?: string }>(
+      const org = await api<{ id: string; name: string; plan: string; trial_ends_at?: string; trial_used?: boolean }>(
         `/organizations/${orgId}`
       );
       const p = org.plan || "none";
+      if (org.trial_used) setTrialUsed(true);
 
       // Never overwrite an optimistic/synced non-"none" plan with "none" from a stale DB read
       setPlan((current) => (p === "none" && current !== "none" ? current : p));
@@ -72,6 +76,7 @@ export default function BillingPage() {
         try {
           const sub = await api<SubStatus>(`/billing/subscription-status/${orgId}`);
           setSubStatus(sub);
+          if (sub.trial_used) setTrialUsed(true);
         } catch {
           // non-fatal — Stripe may not be configured in dev
         }
@@ -251,6 +256,7 @@ export default function BillingPage() {
         // Trial was cancelled immediately — drop to none right away
         setPlan("none");
         setSubStatus(null);
+        setTrialUsed(true); // trial consumed — no second trial
         setSuccessMsg("Trial cancelled. You have not been charged.");
         refetchOrg?.();
       } else {
@@ -285,6 +291,7 @@ export default function BillingPage() {
       await post("/billing/cancel-trial", { org_id: orgId }, "cancel-trial");
       setPlan("none");
       setSubStatus(null);
+      setTrialUsed(true); // trial consumed — no second trial
       setSuccessMsg("Trial cancelled. You've been moved to the free tier.");
       refetchOrg?.();
     } catch (e: unknown) {
@@ -344,7 +351,8 @@ export default function BillingPage() {
 
           {/* Plan description */}
           <p className="text-sm text-zinc-400">
-            {activePlan === "none" && "Subscribe to get started. Try Starter free for 14 days (card required), or start a Pro trial — no card needed."}
+            {activePlan === "none" && !trialUsed && "Subscribe to get started. Try Starter free for 14 days (card required), or start a Pro trial — no card needed."}
+            {activePlan === "none" && trialUsed && "You've already used your free trial. Subscribe to get full access."}
             {activePlan === "starter" && !isTrialStarter && "Up to 3 knowledge sources, 500 conversations/month. Upgrade to Pro for 20 sources, 5,000 conversations/month, and no branding."}
             {activePlan === "starter" && isTrialStarter && "You're on the Starter free trial — no charge yet. Your trial ends on the date below. Cancel anytime before then and you won't be charged."}
             {activePlan === "pro" && !isTrialPro && "Up to 20 sources, 5,000 conversations/month, full analytics, webhooks, domain allowlist, no branding."}
@@ -381,7 +389,7 @@ export default function BillingPage() {
         {/* ── Action buttons ── */}
         <div className="space-y-3">
           {/* No plan: subscribe options */}
-          {activePlan === "none" && (
+          {activePlan === "none" && !trialUsed && (
             <div className="flex flex-wrap gap-3">
               <button
                 type="button"
@@ -399,6 +407,33 @@ export default function BillingPage() {
               >
                 {isAnyLoading ? "Starting…" : "Start Pro trial — 14 days free, no card"}
               </button>
+            </div>
+          )}
+
+          {/* No plan + trial already used: subscribe at full price only */}
+          {activePlan === "none" && trialUsed && (
+            <div className="space-y-3">
+              <div className="rounded-lg border border-amber-800/50 bg-amber-950/30 p-3 text-sm text-amber-300">
+                Your free trial has already been used. You can subscribe directly below.
+              </div>
+              <div className="flex flex-wrap gap-3">
+                <button
+                  type="button"
+                  onClick={upgradeToStarter}
+                  disabled={isAnyLoading}
+                  className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-6 py-3 text-sm font-medium text-white transition"
+                >
+                  {isAnyLoading ? "Opening…" : "Subscribe to Starter — $19/mo"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => upgradeToPro(false)}
+                  disabled={isAnyLoading}
+                  className="rounded-xl border border-emerald-500 text-emerald-400 hover:bg-emerald-500/10 disabled:opacity-50 px-6 py-3 text-sm font-medium transition"
+                >
+                  {isAnyLoading ? "Opening…" : "Subscribe to Pro — $50/mo"}
+                </button>
+              </div>
             </div>
           )}
 
@@ -493,7 +528,9 @@ export default function BillingPage() {
         {/* ── Footer note ── */}
         <p className="text-zinc-600 text-xs">
           {activePlan === "none"
-            ? "Starter: 14-day free trial, then $19/month (card required). Pro: 14-day free trial, no card — subscribe before it ends to keep Pro access."
+            ? trialUsed
+              ? "Free trial already used. Subscribe to Starter ($19/mo) or Pro ($50/mo) to get full access."
+              : "Starter: 14-day free trial, then $19/month (card required). Pro: 14-day free trial, no card — subscribe before it ends to keep Pro access."
             : isPendingCancel
               ? `Your subscription is scheduled to cancel on ${fmt(subStatus?.cancel_at || subStatus?.current_period_end)}. You'll keep access until then.`
               : isTrialPro

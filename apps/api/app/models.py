@@ -24,6 +24,7 @@ class Organization(SQLModel, table=True):
     plan: str = Field(max_length=50, default="none")  # none | starter | pro | business
     stripe_customer_id: Optional[str] = Field(default=None, max_length=255)
     trial_ends_at: Optional[datetime] = Field(default=None)  # Pro trial (no card) expiry
+    trial_used: bool = Field(default=False)  # True once any trial has been started — never reset on cancel
     created_at: datetime = Field(default_factory=datetime.utcnow)
     updated_at: datetime = Field(default_factory=datetime.utcnow)
 
