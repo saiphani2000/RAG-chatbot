@@ -1,4 +1,4 @@
-"""Plan limits: none (no access until subscribed), starter (3 sources, 500 convos/month), pro/business unlimited."""
+"""Plan limits: none (no access until subscribed), starter (3 sources, 500 convos/month), pro (5000/month), business unlimited."""
 
 from datetime import datetime
 from sqlmodel import Session, select, func
@@ -12,6 +12,8 @@ PLAN_BUSINESS = "business"
 
 STARTER_MAX_SOURCES = 3
 STARTER_MAX_CONVERSATIONS_PER_MONTH = 500
+
+PRO_MAX_CONVERSATIONS_PER_MONTH = 5000  # fair-use cap; overage can be discussed
 
 
 def get_org_plan(session: Session, org_id: str) -> str:
@@ -51,7 +53,7 @@ def check_sources_limit(session: Session, org_id: str) -> None:
         from fastapi import HTTPException
         raise HTTPException(
             status_code=403,
-            detail="Subscribe to Starter to get started. Enter your card for a 14-day free trial, then $2/month.",
+            detail="Subscribe to Starter to get started. Try free for 14 days, then $19/month.",
         )
     if is_pro_or_business(session, org_id):
         return
@@ -63,7 +65,7 @@ def check_sources_limit(session: Session, org_id: str) -> None:
         from fastapi import HTTPException
         raise HTTPException(
             status_code=403,
-            detail=f"Starter plan is limited to {STARTER_MAX_SOURCES} knowledge sources. Upgrade to Pro for unlimited sources.",
+            detail=f"Starter plan is limited to {STARTER_MAX_SOURCES} knowledge sources. Upgrade to Pro for up to 20 sources.",
         )
 
 
@@ -81,20 +83,24 @@ def count_conversations_this_month(session: Session, org_id: str) -> int:
 
 
 def check_conversations_limit(session: Session, org_id: str) -> None:
-    """Raise HTTPException 403 if org has no subscription or (Starter and at monthly limit)."""
+    """Raise HTTPException 403 if org has no subscription or at monthly conversation limit."""
     plan = get_org_plan(session, org_id)
     if plan == PLAN_NONE:
         from fastapi import HTTPException
         raise HTTPException(
             status_code=403,
-            detail="Subscribe to Starter to get started. Enter your card for a 14-day free trial, then $2/month.",
+            detail="Subscribe to Starter to get started. Try free for 14 days, then $19/month.",
         )
-    if is_pro_or_business(session, org_id):
-        return
     count = count_conversations_this_month(session, org_id)
-    if count >= STARTER_MAX_CONVERSATIONS_PER_MONTH:
+    if plan == PLAN_STARTER and count >= STARTER_MAX_CONVERSATIONS_PER_MONTH:
         from fastapi import HTTPException
         raise HTTPException(
             status_code=403,
-            detail=f"Starter plan is limited to {STARTER_MAX_CONVERSATIONS_PER_MONTH} conversations per month. Upgrade to Pro for unlimited conversations.",
+            detail=f"Starter plan is limited to {STARTER_MAX_CONVERSATIONS_PER_MONTH} conversations per month. Upgrade to Pro for up to {PRO_MAX_CONVERSATIONS_PER_MONTH:,} conversations/month.",
+        )
+    if plan == PLAN_PRO and count >= PRO_MAX_CONVERSATIONS_PER_MONTH:
+        from fastapi import HTTPException
+        raise HTTPException(
+            status_code=403,
+            detail=f"You've reached the Pro plan fair-use limit of {PRO_MAX_CONVERSATIONS_PER_MONTH:,} conversations this month. Contact us to discuss higher limits or upgrade to Business.",
         )

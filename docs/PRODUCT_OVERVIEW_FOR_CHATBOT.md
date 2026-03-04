@@ -71,12 +71,13 @@ When visitors need a person:
 
 ## Pricing
 
-### Starter — $2 per month
+### Starter — $19 per month
 
 - For small sites and side projects
-- 14-day free trial; credit card required upfront; no charge until trial ends, then $2/month
+- 14-day free trial; credit card required upfront; no charge until trial ends, then $19/month
 - Includes: 1 organization, up to 3 knowledge sources, 500 conversations per month
 - Widget, citations, escalation, Slack and email notifications
+- "Powered by SupportCopilot" badge on the widget
 - To use the product, you must subscribe (new signups start with no plan until they subscribe)
 
 ### Pro — $50 per month (most popular)
@@ -84,12 +85,12 @@ When visitors need a person:
 - For growing teams
 - 14-day free trial with no credit card required; after 14 days, access is revoked until you subscribe
 - $50/month or $500/year (save 2 months when billed annually)
-- Everything in Starter, plus: unlimited sources and conversations, full analytics, webhooks (e.g. Zapier, Zendesk), domain allowlist, data retention controls, priority email support
+- Everything in Starter, plus: up to 20 knowledge sources, 5,000 conversations per month, full analytics, webhooks (e.g. Zapier, Zendesk), domain allowlist, data retention controls, no "Powered by" branding, priority email support
 
 ### Business — Custom
 
 - For larger teams: multiple organizations, SSO, advanced security, SLA, dedicated support, custom integrations
-- Contact us for pricing: phone +1 (203) 224-0522 or email sabhisheksagar200@gmail.com
+- Contact us for custom pricing: phone +1 (203) 224-0522 or email sabhisheksagar200@gmail.com
 
 ---
 

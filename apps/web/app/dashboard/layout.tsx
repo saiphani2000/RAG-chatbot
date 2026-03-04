@@ -55,7 +55,7 @@ export default function DashboardLayout({
           <div className="mb-6 p-4 rounded-lg bg-violet-950/50 border border-violet-700 text-violet-200">
             <p className="font-medium">Subscribe to get started</p>
             <p className="text-sm mt-1 text-violet-200/90">
-              Starter: Card required, 14-day trial then $2/month. Pro: 14-day trial, no card—try unlimited access.
+              Starter: 14-day free trial, then $19/month (card required). Pro: 14-day free trial, no card — 5,000 conversations/month, full analytics.
             </p>
             <Link
               href="/dashboard/billing"

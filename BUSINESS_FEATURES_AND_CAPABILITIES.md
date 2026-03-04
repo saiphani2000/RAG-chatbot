@@ -130,12 +130,13 @@ When visitors need a person:
 | Tier | Price | Limits | Notes |
 |------|-------|--------|-------|
 | **None** | — | No access until subscribed | New signups start here; must subscribe to use product |
-| **Starter** | $2/mo | 1 org, 3 sources, 500 conversations/month | 14-day trial, card required |
-| **Pro** | $50/mo or $500/yr | Unlimited sources & conversations | 14-day trial, no card; full analytics, webhooks, domain allowlist, retention |
-| **Business** | Custom | Multiple orgs, SSO, SLA | Contact for pricing |
+| **Starter** | $19/mo | 1 org, 3 sources, 500 conversations/month, branding badge | 14-day free trial, card required |
+| **Pro** | $50/mo or $500/yr | 20 sources, 5,000 conversations/month | 14-day free trial, no card; full analytics, webhooks, domain allowlist, retention, no branding |
+| **Business** | Custom | Multiple orgs, high limits, SSO, SLA | Contact for custom pricing |
 
-- **Starter trial**: Card required; no charge until trial ends.  
+- **Starter trial**: 14-day free trial, card required upfront; no charge until trial ends, then $19/mo.  
 - **Pro trial**: No card; 14 days full access; after trial, access revoked until subscription.  
+- **Pro conversations**: 5,000/month fair-use cap (not "unlimited" — reduces cost risk; overage → contact for Business).  
 - **Billing**: Stripe Checkout, Customer Portal; plan sync after checkout and Pro trial.  
 
 ### 12. **Settings & Configuration**
@@ -179,17 +180,19 @@ When visitors need a person:
 
 ## Plan Enforcement
 
-| Feature | None | Starter | Pro / Business |
-|---------|------|---------|----------------|
-| Sources | — | 3 | Unlimited |
-| Conversations/month | — | 500 | Unlimited |
-| Overview, Sources, Conversations, Escalations | — | ✓ | ✓ |
-| Analytics | — | ✓ | ✓ |
-| Embed code, analytics link | — | ✓ | ✓ |
-| Webhooks (Zapier, etc.) | — | — | ✓ |
-| Domain allowlist | — | — | ✓ |
-| Data retention | — | — | ✓ |
-| Answer mode (strict/flexible) | — | ✓ | ✓ |
+| Feature | None | Starter ($19/mo) | Pro ($50/mo) | Business (Custom) |
+|---------|------|------------------|-------------|-------------------|
+| Sources | — | 3 | 20 | Custom |
+| Conversations/month | — | 500 | 5,000 | Custom |
+| "Powered by" badge | — | Yes | No | No |
+| Overview, Sources, Conversations, Escalations | — | ✓ | ✓ | ✓ |
+| Analytics | — | ✓ | ✓ | ✓ |
+| Embed code, analytics link | — | ✓ | ✓ | ✓ |
+| Answer mode (strict/flexible) | — | ✓ | ✓ | ✓ |
+| Webhooks (Zapier, etc.) | — | — | ✓ | ✓ |
+| Domain allowlist | — | — | ✓ | ✓ |
+| Data retention | — | — | ✓ | ✓ |
+| SSO, SLA, dedicated support | — | — | — | ✓ |
 
 ---
 

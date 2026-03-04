@@ -146,11 +146,11 @@ export default function BillingPage() {
           <p className="text-sm text-zinc-500 uppercase tracking-wider">Current plan</p>
           <p className="mt-2 text-xl font-semibold text-white capitalize">{activePlan}</p>
           <p className="mt-2 text-zinc-400 text-sm">
-            {activePlan === "none" && "Subscribe to get started. Option 1: Enter your card for Starter (14-day trial, then $2/month). Option 2: Start Pro trial (14 days, no card)."}
-            {activePlan === "starter" && "Up to 3 sources, 500 conversations/month. Upgrade for unlimited usage and full analytics."}
+            {activePlan === "none" && "Subscribe to get started. Option 1: Starter — 14-day free trial, then $19/month (card required). Option 2: Pro — 14-day free trial, no card needed."}
+            {activePlan === "starter" && "Up to 3 sources, 500 conversations/month. Upgrade to Pro for more sources, 5,000 conversations/month, full analytics, and no branding."}
             {activePlan === "pro" && (trialEndsAt
               ? "Your Pro trial ends soon. Subscribe to keep Pro access."
-              : "Unlimited sources and conversations, full analytics, webhooks, domain allowlist.")}
+              : "Up to 20 sources, 5,000 conversations/month, full analytics, webhooks, domain allowlist, no branding.")}
             {activePlan === "business" && "Custom limits and dedicated support."}
           </p>
         </div>
@@ -168,7 +168,7 @@ export default function BillingPage() {
                 disabled={loading}
                 className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-6 py-3 text-sm font-medium text-white"
               >
-                {loading ? "Opening…" : "Subscribe to Starter — 14-day trial, then $2/month (card required)"}
+                {loading ? "Opening…" : "Subscribe to Starter — 14-day free trial, then $19/month (card required)"}
               </button>
               <button
                 type="button"
@@ -201,7 +201,7 @@ export default function BillingPage() {
                 disabled={loading}
                 className="rounded-xl bg-violet-600 hover:bg-violet-500 disabled:opacity-50 px-5 py-2.5 text-sm font-medium text-white"
               >
-                Subscribe to Pro ($50/mo)
+                Subscribe to Pro — $50/mo
               </button>
               <button
                 type="button"
@@ -221,7 +221,7 @@ export default function BillingPage() {
                 disabled={loading}
                 className="rounded-xl border border-violet-500 text-violet-400 hover:bg-violet-500/10 disabled:opacity-50 px-5 py-2.5 text-sm font-medium"
               >
-                Upgrade to Pro ($50/mo)
+                Upgrade to Pro — $50/mo (5,000 conversations, 20 sources)
               </button>
               <button
                 type="button"
@@ -236,7 +236,7 @@ export default function BillingPage() {
         </div>
         <p className="text-zinc-500 text-sm">
           {activePlan === "none"
-            ? "Starter: Enter card for 14-day trial, then $2/month. Pro: 14-day trial, no card—subscribe before it ends to keep Pro."
+            ? "Starter: 14-day free trial, then $19/month (card required). Pro: 14-day free trial, no card — subscribe before it ends to keep Pro."
             : activePlan === "pro" && trialEndsAt
               ? "Your Pro trial is active. Subscribe before it ends to continue using Pro features."
               : "Manage payment method, invoices, and cancel or change plan in the billing portal."}

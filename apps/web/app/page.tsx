@@ -234,29 +234,53 @@ export default function Home() {
             Simple pricing that scales with you
           </h2>
           <p className="mt-4 max-w-2xl text-lg text-zinc-400">
-            Start from $2/mo, upgrade when you need more. No hidden fees.
+            Start free for 14 days, then pick the plan that fits. No hidden fees.
           </p>
-          <div className="mt-16 grid gap-8 md:grid-cols-3">
+
+          {/* Trust lines */}
+          <div className="mt-8 flex flex-wrap gap-4">
+            {[
+              "Answers come from your content — with citations.",
+              "If unsure → handoff to a human. No guessing.",
+              "Cancel anytime. No lock-in.",
+            ].map((t) => (
+              <div key={t} className="flex items-center gap-2 rounded-full border border-emerald-500/20 bg-emerald-500/5 px-4 py-1.5 text-sm text-emerald-400">
+                <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
+                {t}
+              </div>
+            ))}
+          </div>
+
+          <div className="mt-12 grid gap-8 md:grid-cols-3">
             {/* Starter */}
             <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-8">
               <h3 className="font-heading text-xl font-semibold text-white">Starter</h3>
-              <p className="mt-2 text-zinc-400">Try everything. Perfect for small sites and side projects.</p>
+              <p className="mt-2 text-zinc-400">Perfect for small sites. Try free, then a flat monthly rate.</p>
               <div className="mt-6 flex items-baseline gap-1">
-                <span className="font-heading text-4xl font-bold text-white">$2</span>
+                <span className="font-heading text-4xl font-bold text-white">$19</span>
                 <span className="text-zinc-500">/month</span>
               </div>
-              <ul className="mt-8 space-y-4 text-sm text-zinc-300">
-                <li className="flex items-center gap-2">1 organization</li>
-                <li className="flex items-center gap-2">Up to 3 knowledge sources</li>
-                <li className="flex items-center gap-2">500 conversations / month</li>
-                <li className="flex items-center gap-2">Widget + citations + escalation</li>
-                <li className="flex items-center gap-2">Slack & email notifications</li>
+              <p className="mt-1.5 text-sm text-violet-400">14-day free trial · card required</p>
+              <ul className="mt-8 space-y-3 text-sm text-zinc-300">
+                {[
+                  "1 organization",
+                  "Up to 3 knowledge sources",
+                  "500 conversations / month",
+                  "Widget + citations + escalation",
+                  "Slack & email notifications",
+                  "\"Powered by SupportCopilot\" badge",
+                ].map((f) => (
+                  <li key={f} className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
+                    {f}
+                  </li>
+                ))}
               </ul>
               <Link
                 href="/sign-up"
                 className="mt-8 block w-full rounded-xl border border-zinc-600 py-3 text-center text-sm font-medium text-white transition hover:border-violet-500 hover:bg-white/5"
               >
-                Get started
+                Start free trial
               </Link>
             </div>
 
@@ -266,19 +290,28 @@ export default function Home() {
                 Most popular
               </div>
               <h3 className="font-heading text-xl font-semibold text-white">Pro</h3>
-              <p className="mt-2 text-zinc-400">For growing teams. Start with a 14-day free trial—no card required.</p>
+              <p className="mt-2 text-zinc-400">For growing teams that need more volume, analytics, and integrations.</p>
               <div className="mt-6 flex items-baseline gap-1">
                 <span className="font-heading text-4xl font-bold text-white">$50</span>
                 <span className="text-zinc-500">/month</span>
               </div>
-              <p className="mt-2 text-sm text-emerald-400">Save 2 months — $500/year when billed annually</p>
-              <ul className="mt-8 space-y-4 text-sm text-zinc-300">
-                <li className="flex items-center gap-2">Everything in Starter</li>
-                <li className="flex items-center gap-2">Unlimited sources & conversations</li>
-                <li className="flex items-center gap-2">Full analytics & deflection metrics</li>
-                <li className="flex items-center gap-2">Webhooks (Zapier, Zendesk)</li>
-                <li className="flex items-center gap-2">Domain allowlist & data retention</li>
-                <li className="flex items-center gap-2">Priority email support</li>
+              <p className="mt-1.5 text-sm text-emerald-400">14-day free trial · no card required · $500/yr (save 2 months)</p>
+              <ul className="mt-8 space-y-3 text-sm text-zinc-300">
+                {[
+                  "Everything in Starter",
+                  "Up to 20 knowledge sources",
+                  "5,000 conversations / month",
+                  "Full analytics & deflection metrics",
+                  "Webhooks (Zapier, Zendesk)",
+                  "Domain allowlist & data retention",
+                  "No \"Powered by\" branding",
+                  "Priority email support",
+                ].map((f) => (
+                  <li key={f} className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-violet-400" />
+                    {f}
+                  </li>
+                ))}
               </ul>
               <Link
                 href="/sign-up"
@@ -291,16 +324,25 @@ export default function Home() {
             {/* Business */}
             <div className="rounded-2xl border border-white/10 bg-white/[0.02] p-8">
               <h3 className="font-heading text-xl font-semibold text-white">Business</h3>
-              <p className="mt-2 text-zinc-400">For larger teams. Custom limits and usage-based add-ons available.</p>
+              <p className="mt-2 text-zinc-400">High-volume teams and agencies. Custom limits and dedicated support.</p>
               <div className="mt-6 flex items-baseline gap-1">
                 <span className="font-heading text-4xl font-bold text-white">Custom</span>
               </div>
-              <ul className="mt-8 space-y-4 text-sm text-zinc-300">
-                <li className="flex items-center gap-2">Everything in Pro</li>
-                <li className="flex items-center gap-2">Multiple organizations</li>
-                <li className="flex items-center gap-2">SSO & advanced security</li>
-                <li className="flex items-center gap-2">SLA & dedicated support</li>
-                <li className="flex items-center gap-2">Custom integrations</li>
+              <p className="mt-1.5 text-sm text-zinc-500">Usage-based pricing available</p>
+              <ul className="mt-8 space-y-3 text-sm text-zinc-300">
+                {[
+                  "Everything in Pro",
+                  "Multiple organizations",
+                  "High conversation limits (custom)",
+                  "SSO & advanced security",
+                  "SLA & dedicated support",
+                  "Custom integrations",
+                ].map((f) => (
+                  <li key={f} className="flex items-start gap-2">
+                    <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-zinc-500" />
+                    {f}
+                  </li>
+                ))}
               </ul>
               <a
                 href="#contact"

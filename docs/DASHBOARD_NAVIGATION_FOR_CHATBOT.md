@@ -154,8 +154,8 @@ Each section has its own **Save** button. A green success message appears briefl
 **What you see:**
 - **Current plan:** none, starter, pro, or business.
 - If **none:** You must subscribe to use the product. Options:
-  - **Subscribe to Starter** — 14-day trial, then $2/month; **card required**.
-  - **Start Pro trial** — 14 days, **no card**; after 14 days access is revoked until you subscribe to Pro.
+  - **Subscribe to Starter** — 14-day free trial, then **$19/month**; **card required**.
+  - **Start Pro trial** — 14 days, **no card**; after 14 days access is revoked until you subscribe to Pro ($50/mo).
 - If you have **Starter:** You can **Manage billing & subscription** (Stripe portal) or **Upgrade to Pro** ($50/mo or $500/yr).
 - If you have **Pro** and are on trial: You’ll see when the trial ends and buttons to **Subscribe to Pro** ($50/mo or $500/yr).
 - If you have **Pro** (paid) or **Starter:** **Manage billing & subscription** opens the Stripe customer portal where you can update payment method, see invoices, or cancel.
@@ -199,8 +199,9 @@ Each section has its own **Save** button. A green success message appears briefl
 
 ## Plan and access
 
-- **Plan "none":** You must go to **Billing** and subscribe to Starter (card required) or start Pro trial (no card) to use the product. Until then, Analytics and the embed/analytics snippets in Settings are hidden.
-- **Starter:** 1 org, 3 sources, 500 conversations/month; widget, citations, escalation; Slack and email notifications. Full Analytics and embed code in Settings.
-- **Pro:** Unlimited sources and conversations, full analytics, webhooks, domain allowlist, data retention. Pro trial: 14 days no card; then subscribe or access is revoked.
+- **Plan "none":** You must go to **Billing** and subscribe to Starter (card required, 14-day free trial then $19/mo) or start Pro trial (no card, 14 days free then $50/mo) to use the product. Until then, Analytics and the embed/analytics snippets in Settings are hidden.
+- **Starter ($19/mo):** 1 org, 3 sources, 500 conversations/month; widget, citations, escalation; Slack and email notifications; "Powered by SupportCopilot" badge. Full Analytics and embed code in Settings.
+- **Pro ($50/mo):** Up to 20 sources, 5,000 conversations/month, full analytics, webhooks, domain allowlist, data retention, no branding. Pro trial: 14 days no card; then subscribe or access is revoked.
+- **Business (Custom):** Multiple orgs, high limits, SSO, SLA, dedicated support. Contact us for pricing.
 
 If something doesn’t load or you see "Subscribe to get started", check **Billing** and ensure your plan is active.
