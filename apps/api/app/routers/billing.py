@@ -446,6 +446,11 @@ def create_checkout_session(
         return {"url": checkout.url, "session_id": checkout.id, "trial_included": trial_included}
     except stripe.error.StripeError as e:
         logger.exception("Stripe checkout error: %s", e)
+        if _is_stripe_mode_mismatch(e):
+            raise HTTPException(
+                status_code=400,
+                detail="Stripe test/live mismatch: your API key is test mode but your price IDs (or customer) are from live mode. In Stripe Dashboard switch to Test mode and set STRIPE_PRICE_STARTER, STRIPE_PRICE_PRO_MONTHLY, STRIPE_PRICE_PRO_ANNUAL to test price IDs — or use live keys and live price IDs for production.",
+            ) from e
         raise HTTPException(status_code=400, detail=str(e))
 
 
