@@ -78,19 +78,40 @@ export default function BillingPage() {
     }
   }, [orgPlan, fetchStatus]);
 
-  // After Stripe checkout redirect: optimistic update + extended polling for webhook
+  // After Stripe checkout redirect: verify session → write plan to DB immediately
   useEffect(() => {
     if (searchParams.get("success") !== "1" || !orgId) return;
 
-    const pendingPlan = searchParams.get("plan");
-    if (pendingPlan && pendingPlan !== "none") {
+    const pendingPlan = searchParams.get("plan") || "starter";
+    const sessionId = searchParams.get("session_id");
+
+    // Step 1: Optimistic update so UI responds instantly
+    if (pendingPlan !== "none") {
       setPlan(pendingPlan);
       setSuccessMsg(`You're now on the ${pendingPlan.charAt(0).toUpperCase() + pendingPlan.slice(1)} plan. Welcome!`);
-      refetchOrg?.();
     }
 
-    // Poll until webhook confirms the plan in DB
-    const timers = [2000, 5000, 10000, 20000, 30000].map((ms) =>
+    // Step 2: Call verify-checkout to write the plan to DB directly (no webhook needed)
+    if (sessionId) {
+      fetch(`${API_URL}/billing/verify-checkout`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ org_id: orgId, session_id: sessionId }),
+      })
+        .then((r) => r.json())
+        .then((data) => {
+          if (data.verified && data.plan && data.plan !== "none") {
+            setPlan(data.plan);
+            refetchOrg?.();
+          }
+        })
+        .catch(() => {
+          // verify-checkout failed — fall through to polling
+        });
+    }
+
+    // Step 3: Also poll DB in case verify-checkout is slow or webhook fires later
+    const timers = [2000, 5000, 10000, 20000].map((ms) =>
       setTimeout(() => {
         refetchOrg?.();
         fetchStatus();
@@ -129,7 +150,8 @@ export default function BillingPage() {
       const data = await post("/billing/create-checkout-session", {
         org_id: orgId,
         plan: "starter",
-        success_url: `${origin}/dashboard/billing?success=1&plan=starter`,
+        // {CHECKOUT_SESSION_ID} is replaced by Stripe with the real session ID
+        success_url: `${origin}/dashboard/billing?success=1&plan=starter&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${origin}/dashboard/billing`,
         customer_email: email,
       }, "checkout");
@@ -173,7 +195,7 @@ export default function BillingPage() {
       const data = await post("/billing/create-checkout-session", {
         org_id: orgId,
         plan: annual ? "pro_annual" : "pro_monthly",
-        success_url: `${origin}/dashboard/billing?success=1&plan=pro`,
+        success_url: `${origin}/dashboard/billing?success=1&plan=pro&session_id={CHECKOUT_SESSION_ID}`,
         cancel_url: `${origin}/dashboard/billing`,
         customer_email: email,
       }, "checkout");

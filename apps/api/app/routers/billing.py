@@ -49,6 +49,11 @@ class CancelTrialRequest(BaseModel):
     org_id: str
 
 
+class VerifyCheckoutRequest(BaseModel):
+    org_id: str
+    session_id: str  # Stripe checkout session ID from success URL
+
+
 def _price_id_to_plan(price_id: str | None) -> str:
     """Map Stripe price ID to plan name."""
     if not price_id:
@@ -106,6 +111,79 @@ def get_subscription_status(
         result["cancel_at"] = datetime.utcfromtimestamp(sub.cancel_at).isoformat() if sub.cancel_at else None
 
     return result
+
+
+@router.post("/verify-checkout")
+def verify_checkout(
+    req: VerifyCheckoutRequest,
+    session: Session = Depends(get_session_dep),
+):
+    """
+    Called immediately after Stripe redirects to the success URL.
+    Retrieves the Stripe checkout session, confirms payment, and updates the org plan in the DB.
+    This is more reliable than waiting for webhooks.
+    """
+    if not settings.stripe_secret_key:
+        raise HTTPException(status_code=503, detail="Billing is not configured")
+
+    org = session.get(Organization, req.org_id)
+    if not org:
+        raise HTTPException(status_code=404, detail="Organization not found")
+
+    try:
+        checkout_session = stripe.checkout.Session.retrieve(
+            req.session_id,
+            expand=["subscription", "subscription.items.data.price"],
+        )
+    except stripe.error.StripeError as e:
+        logger.exception("Stripe verify-checkout error: %s", e)
+        raise HTTPException(status_code=400, detail=str(e))
+
+    # Verify this session belongs to this org
+    session_org_id = checkout_session.get("client_reference_id") or (
+        checkout_session.get("metadata") or {}
+    ).get("org_id")
+    if session_org_id and session_org_id != req.org_id:
+        raise HTTPException(status_code=403, detail="Session does not belong to this organization")
+
+    status = checkout_session.get("payment_status")  # "paid" | "unpaid" | "no_payment_required" (trial)
+    cs_status = checkout_session.get("status")  # "complete" | "expired" | "open"
+
+    if cs_status != "complete":
+        return {"plan": org.plan or PLAN_NONE, "verified": False, "reason": f"Checkout status: {cs_status}"}
+
+    # Update stripe customer ID
+    customer = checkout_session.get("customer")
+    if customer:
+        org.stripe_customer_id = customer
+
+    # Clear no-card trial if they just paid
+    org.trial_ends_at = None
+
+    # Determine plan from subscription price
+    sub = checkout_session.get("subscription")
+    determined_plan = PLAN_STARTER  # default
+    if sub and isinstance(sub, object) and hasattr(sub, "items"):
+        # Expanded subscription object
+        items = sub.items.data if hasattr(sub, "items") else []
+        price_id = items[0].price.id if items else None
+        determined_plan = _price_id_to_plan(price_id)
+    elif sub and isinstance(sub, str):
+        # Non-expanded subscription ID — fetch it
+        try:
+            sub_obj = stripe.Subscription.retrieve(sub)
+            items = sub_obj.get("items", {}).get("data", [])
+            price_id = items[0]["price"]["id"] if items else None
+            determined_plan = _price_id_to_plan(price_id)
+        except stripe.error.StripeError:
+            determined_plan = PLAN_STARTER
+
+    org.plan = determined_plan
+    session.add(org)
+    session.commit()
+    session.refresh(org)
+    logger.info("verify-checkout: set org %s to plan %s (session %s)", req.org_id, determined_plan, req.session_id)
+    return {"plan": determined_plan, "verified": True}
 
 
 @router.post("/create-checkout-session")
