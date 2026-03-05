@@ -56,6 +56,7 @@ Add the Virtual Assistant to your website in minutes:
 - Responsive and mobile-friendly  
 - Scrollable chat history  
 - Quick actions: “What can you help me with?”, “Talk to a human”  
+- **“Powered by SupportCopilot” badge** (Starter only) — Shown in the widget footer for Starter plans; Pro and Business have no branding. The widget fetches branding config from the API so it updates automatically when you upgrade.
 
 ### 4. **Talk to Human / Escalation**
 
@@ -103,7 +104,7 @@ When visitors need a person:
 | **Conversations** | `/dashboard/conversations` | Browse chats, open detail, reply to visitors |
 | **Escalations** | `/dashboard/escalations` | Open/closed, claim, priority, close, view conversation |
 | **Settings** | `/dashboard/settings` | Org name, Slack, webhook, owner email, answer mode, domain allowlist, retention, embed code |
-| **Billing** | `/dashboard/billing` | Subscribe, manage plan, Stripe portal |
+| **Billing** | `/dashboard/billing` | Subscribe, manage plan, cancel or reactivate subscription, Stripe portal |
 | **Evals** | `/dashboard/evals` | Create datasets, run evals, view groundedness and keyword scores |
 
 ### 9. **Analytics** (Pro / Business)
@@ -130,14 +131,19 @@ When visitors need a person:
 | Tier | Price | Limits | Notes |
 |------|-------|--------|-------|
 | **None** | — | No access until subscribed | New signups start here; must subscribe to use product |
-| **Starter** | $19/mo | 1 org, 3 sources, 500 conversations/month, branding badge | 14-day free trial, card required |
+| **Starter** | $19/mo | 1 org, 3 sources, 500 conversations/month, “Powered by SupportCopilot” badge in widget | 14-day free trial, card required |
 | **Pro** | $50/mo or $500/yr | 20 sources, 5,000 conversations/month | 14-day free trial, no card; full analytics, webhooks, domain allowlist, retention, no branding |
 | **Business** | Custom | Multiple orgs, high limits, SSO, SLA | Contact for custom pricing |
 
 - **Starter trial**: 14-day free trial, card required upfront; no charge until trial ends, then $19/mo.  
-- **Pro trial**: No card; 14 days full access; after trial, access revoked until subscription.  
-- **Pro conversations**: 5,000/month fair-use cap (not "unlimited" — reduces cost risk; overage → contact for Business).  
-- **Billing**: Stripe Checkout, Customer Portal; plan sync after checkout and Pro trial.  
+- **Pro trial**: No card; 14 days full access; after trial, access revoked until you subscribe.  
+- **One trial per account**: If you start and then cancel a trial (Starter or Pro), you cannot get another free trial. You must subscribe at full price to continue.  
+- **Pro conversations**: 5,000/month fair-use cap (not “unlimited”); overage can be discussed for Business.  
+- **Billing**: Stripe Checkout and Customer Portal. Plan is synced reliably after checkout (verify-checkout + sync-plan) even if Stripe webhooks are not configured.  
+- **Cancel subscription**: For trials (Starter or Pro), cancellation is immediate. For paid subscriptions, cancellation is at the end of the billing period; you can “Undo cancellation” before that date.  
+- **Stripe test vs live**: Use test API key with test price IDs for testing; use live key with live price IDs for production. The app clears stale customer IDs and returns clear errors if keys and IDs don’t match.
+
+**Trust & reliability:** Plan state is synced from Stripe on every billing page load and dashboard load (sync-plan), and right after checkout (verify-checkout), so the correct plan is shown even when webhooks are not configured. Cancel and reactivate actions work for both Stripe-managed subscriptions and Pro no-card trials.
 
 ### 12. **Settings & Configuration**
 
@@ -184,14 +190,14 @@ When visitors need a person:
 |---------|------|------------------|-------------|-------------------|
 | Sources | — | 3 | 20 | Custom |
 | Conversations/month | — | 500 | 5,000 | Custom |
-| "Powered by" badge | — | Yes | No | No |
+| “Powered by SupportCopilot” (widget) | — | Yes | No | No |
 | Overview, Sources, Conversations, Escalations | — | ✓ | ✓ | ✓ |
-| Analytics | — | ✓ | ✓ | ✓ |
 | Embed code, analytics link | — | ✓ | ✓ | ✓ |
-| Answer mode (strict/flexible) | — | ✓ | ✓ | ✓ |
+| Analytics (KPIs, charts, top sources) | — | — | ✓ | ✓ |
+| Answer mode (strict/flexible) | — | — | ✓ | ✓ |
 | Webhooks (Zapier, etc.) | — | — | ✓ | ✓ |
 | Domain allowlist | — | — | ✓ | ✓ |
-| Data retention | — | — | ✓ | ✓ |
+| Data retention (auto-delete) | — | — | ✓ | ✓ |
 | SSO, SLA, dedicated support | — | — | — | ✓ |
 
 ---
@@ -242,13 +248,13 @@ When visitors need a person:
 ## Getting Started (For Business Owners)
 
 1. **Sign up** — Create an account and organization  
-2. **Subscribe** — Go to Billing; subscribe to Starter (card) or start Pro trial (no card)  
+2. **Subscribe** — Go to Billing; subscribe to Starter (14-day trial, card required) or start Pro trial (14 days, no card). You can only use one free trial per organization; after cancelling a trial, you must subscribe at full price.  
 3. **Add sources** — Upload documents, add website URLs, or create FAQ entries in Sources  
 4. **Wait for indexing** — Sources move from “processing” to “ready”  
 5. **Configure notifications** — Set owner email and Slack webhook in Settings  
-6. **Embed the widget** — Copy the snippet from Settings and paste it on your site  
+6. **Embed the widget** — Copy the snippet from Settings and paste it on your site (Starter shows “Powered by SupportCopilot” in the widget; Pro/Business do not)  
 7. **Test** — Ask questions in the widget and verify escalations  
-8. **Monitor** — Use the dashboard to reply to visitors, review escalations, and check analytics  
+8. **Monitor** — Use the dashboard to reply to visitors, review escalations, and check analytics (Pro/Business for full analytics)  
 
 ---
 
@@ -273,6 +279,8 @@ SupportCopilot gives you an AI assistant that:
 - Lets you reply directly in the chat  
 - Notifies you by Slack, email, and webhooks  
 - Runs 24/7 and scales with your traffic  
-- Supports billing (Starter, Pro, Business), analytics (Pro+), and advanced settings (domain allowlist, retention, strict/flexible answer mode)  
+- Supports billing (Starter $19/mo, Pro $50/mo, Business custom) with one free trial per account, cancel/reactivate flows, and reliable plan sync after Stripe checkout  
+- Shows “Powered by SupportCopilot” in the widget for Starter only; Pro and Business have no branding  
+- Offers full analytics, domain allowlist, retention, and strict/flexible answer mode on Pro and Business  
 
 You keep control: your content, your notifications, and your replies. The AI handles the repetitive questions; you handle the ones that need a human touch.
