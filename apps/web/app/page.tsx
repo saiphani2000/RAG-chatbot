@@ -427,7 +427,7 @@ export default function Home() {
               </div>
             </a>
             <a
-              href="mailto:sabhisheksagar200@gmail.com"
+              href="mailto:supportcopilotai@gmail.com"
               className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/[0.02] px-8 py-5 transition hover:border-violet-500/30 hover:bg-white/[0.04]"
             >
               <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-violet-500/20 text-violet-400">
@@ -435,7 +435,7 @@ export default function Home() {
               </div>
               <div className="text-left">
                 <p className="text-xs font-medium uppercase tracking-wider text-zinc-500">Email</p>
-                <p className="font-heading text-lg font-semibold text-white">sabhisheksagar200@gmail.com</p>
+                <p className="font-heading text-lg font-semibold text-white">supportcopilotai@gmail.com</p>
               </div>
             </a>
           </div>

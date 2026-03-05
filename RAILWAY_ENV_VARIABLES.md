@@ -36,7 +36,7 @@ If **CHROMA_API_KEY** is set, the API uses **ChromaDB Cloud** instead of local `
 | SMTP_PORT | `587` |
 | SMTP_USER | your@email.com |
 | SMTP_PASSWORD | app password |
-| SMTP_FROM_EMAIL | sabhisheksagar200@gmail.com |
+| SMTP_FROM_EMAIL | supportcopilotai@gmail.com |
 | SLACK_WEBHOOK_URL | `https://hooks.slack.com/services/...` |
 
 ---

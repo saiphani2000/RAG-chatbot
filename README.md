@@ -55,7 +55,7 @@ Open http://localhost:3000
 | SMTP_HOST | SMTP server for escalation emails | |
 | SMTP_PORT | SMTP port | 587 |
 | SMTP_USER / SMTP_PASSWORD | SMTP auth | |
-| SMTP_FROM_EMAIL | From address for emails | sabhisheksagar200@gmail.com |
+| SMTP_FROM_EMAIL | From address for emails | supportcopilotai@gmail.com |
 | SLACK_WEBHOOK_URL | Slack webhook for escalation notifications | |
 | RATE_LIMIT_PER_MINUTE | Per-org rate limit | 60 |
 | STRIPE_SECRET_KEY | Stripe API key for billing | |

@@ -44,7 +44,7 @@ This document outlines the pricing strategy behind SupportCopilot's tiers and ho
 - **Do not use "Unlimited conversations"** for Pro — use "5,000 conversations/month" to avoid unbounded costs.
 - **Usage-based add-ons (later):** Extra conversations or sources beyond plan limits can add revenue as accounts grow.
 - **Trust lines on pricing page:** "Answers come from your content — with citations." and "If unsure → handoff to a human. No guessing."
-- **Contact us:** The phone number and email (sabhisheksagar200@gmail.com) in the Contact section are the main lead capture for Business; keep them visible and easy to find.
+- **Contact us:** The phone number and email (supportcopilotai@gmail.com) in the Contact section are the main lead capture for Business; keep them visible and easy to find.
 
 ---
 

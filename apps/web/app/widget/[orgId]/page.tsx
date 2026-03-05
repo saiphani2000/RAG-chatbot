@@ -21,11 +21,13 @@ function ChatPanel({
   onClose,
   isOpen,
   embedMode,
+  showBranding = false,
 }: {
   orgId: string;
   onClose: () => void;
   isOpen: boolean;
   embedMode?: boolean;
+  showBranding?: boolean;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
   const [input, setInput] = useState("");
@@ -289,6 +291,18 @@ function ChatPanel({
               Talk to a human
             </button>
           </div>
+          {showBranding && (
+            <div className="px-3 py-2 bg-[#f0f2f5] border-t border-[#e4e6eb] shrink-0 text-center">
+              <a
+                href="https://www.supportcopilotai.com"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="text-[11px] text-[#65676b] hover:text-[#0084ff] transition"
+              >
+                Powered by SupportCopilot
+              </a>
+            </div>
+          )}
         </div>
       </div>
 
@@ -352,6 +366,15 @@ export default function WidgetPage() {
   const searchParams = useSearchParams();
   const embedMode = searchParams.get("embed") === "1" || searchParams.get("panelOnly") === "1";
   const [panelOpen, setPanelOpen] = useState(embedMode);
+  const [showBranding, setShowBranding] = useState(false);
+
+  useEffect(() => {
+    if (!orgId || typeof orgId !== "string") return;
+    fetch(`${API_URL}/organizations/${orgId}/widget-config`)
+      .then((res) => (res.ok ? res.json() : { show_branding: false }))
+      .then((data) => setShowBranding(!!data.show_branding))
+      .catch(() => setShowBranding(false));
+  }, [orgId]);
 
   const handleClose = () => {
     if (embedMode && typeof window !== "undefined" && window.parent !== window) {
@@ -377,6 +400,7 @@ export default function WidgetPage() {
           onClose={handleClose}
           isOpen={true}
           embedMode={true}
+          showBranding={showBranding}
         />
       </div>
     );
@@ -413,6 +437,7 @@ export default function WidgetPage() {
             onClose={() => setPanelOpen(false)}
             isOpen={panelOpen}
             embedMode={false}
+            showBranding={showBranding}
           />
         </div>
       </div>

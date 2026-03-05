@@ -28,7 +28,7 @@ class Settings(BaseSettings):
     smtp_port: int = 587
     smtp_user: str = ""
     smtp_password: str = ""
-    smtp_from_email: str = "sabhisheksagar200@gmail.com"
+    smtp_from_email: str = "supportcopilotai@gmail.com"
     escalation_owner_email: str = ""  # Owner email for escalation notifications (fallback)
     slack_webhook_url: str = ""
 

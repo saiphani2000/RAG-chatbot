@@ -259,7 +259,7 @@ When visitors need a person:
 - **Webhooks** (Pro/Business) — POST `escalation.created` to Zapier, Zendesk, etc.  
 - **Embeddable widget** — Works on most websites with a simple iframe snippet  
 - **API** — REST API for custom integrations  
-- **Contact** — sabhisheksagar200@gmail.com, +1 (203) 224-0522 (for Business/custom plans)  
+- **Contact** — supportcopilotai@gmail.com, +1 (203) 224-0522 (for Business/custom plans)  
 
 ---
 

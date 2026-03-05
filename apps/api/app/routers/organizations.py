@@ -95,6 +95,16 @@ def get_or_create_by_user(user_id: str, name: str = "My Org", session: Session =
     return out
 
 
+@router.get("/{org_id}/widget-config")
+def get_widget_config(org_id: str, session: Session = Depends(get_session_dep)):
+    """
+    Public endpoint for the embedded widget. No auth required.
+    Returns whether to show the 'Powered by SupportCopilot' badge (Starter plan only).
+    """
+    plan = get_org_plan(session, org_id)
+    return {"show_branding": plan == "starter"}
+
+
 @router.get("/{org_id}")
 def get_organization(org_id: str, session: Session = Depends(get_session_dep)):
     org = session.get(Organization, org_id)

@@ -90,7 +90,7 @@ When visitors need a person:
 ### Business — Custom
 
 - For larger teams: multiple organizations, SSO, advanced security, SLA, dedicated support, custom integrations
-- Contact us for custom pricing: phone +1 (203) 224-0522 or email sabhisheksagar200@gmail.com
+- Contact us for custom pricing: phone +1 (203) 224-0522 or email supportcopilotai@gmail.com
 
 ---
 
@@ -131,7 +131,7 @@ When visitors need a person:
 
 ## Contact
 
-- **Email**: sabhisheksagar200@gmail.com
+- **Email**: supportcopilotai@gmail.com
 - **Phone**: +1 (203) 224-0522
 
 For custom plans, enterprise, or questions about pricing, use the contact details above or the Contact section on the website.
