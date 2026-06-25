@@ -11,25 +11,32 @@ export function FloatingChat() {
 
   useEffect(() => {
     const handler = (e: MessageEvent) => {
-      if (!e.data || e.data.type !== "supportcopilot-resize" || !iframeRef.current) return;
+      if (!e.data?.type) return;
+      if (e.data.type === "supportcopilot-close") {
+        setOpen(false);
+        return;
+      }
+      if (e.data.type !== "supportcopilot-resize" || !iframeRef.current) return;
       const h = Math.min(e.data.height ?? 500, 700);
       iframeRef.current.style.height = `${h}px`;
     };
     window.addEventListener("message", handler);
     return () => window.removeEventListener("message", handler);
-  }, [open]);
+  }, []);
 
   return (
     <>
-      {/* Floating button */}
-      <button
-        type="button"
-        onClick={() => setOpen((o) => !o)}
-        aria-label={open ? "Close chat" : "Open chat"}
-        className="fixed bottom-6 right-6 z-[999998] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-violet-500/30 transition hover:scale-105 hover:shadow-violet-500/40 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 focus:ring-offset-[#0a0a0f]"
-      >
-        {open ? <X className="h-6 w-6" /> : <MessageCircle className="h-6 w-6" />}
-      </button>
+      {/* Floating launcher — hidden while panel is open so it doesn't overlap the chat UI */}
+      {!open && (
+        <button
+          type="button"
+          onClick={() => setOpen(true)}
+          aria-label="Open chat"
+          className="fixed bottom-6 right-6 z-[999998] flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white shadow-lg shadow-violet-500/30 transition hover:scale-105 hover:shadow-violet-500/40 focus:outline-none focus:ring-2 focus:ring-violet-500 focus:ring-offset-2 focus:ring-offset-[#0a0a0f]"
+        >
+          <MessageCircle className="h-6 w-6" />
+        </button>
+      )}
 
       {/* Chat panel */}
       {open && (
